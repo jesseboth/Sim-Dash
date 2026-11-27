@@ -56,10 +56,14 @@ const KeepAwake = (function () {
     document.addEventListener('visibilitychange', () => {
         if (wanted && document.visibilityState === 'visible') acquire();
     });
-    // A page that loads armed has no tap yet: the first tap starts the video
+    // A page that loads has no tap yet: the first tap starts the video
     document.addEventListener('pointerdown', () => {
-        if (wanted && !lock && video?.paused) acquire();
+        if (wanted && !lock && (!video || video.paused)) acquire();
     });
+    // The browser can drop the lock or pause the video at any time: get it again
+    setInterval(() => {
+        if (wanted && document.visibilityState === 'visible' && !lock && (!video || video.paused)) acquire();
+    }, 15000);
 
     return { set, isOn: () => wanted };
 })();

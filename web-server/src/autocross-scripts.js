@@ -125,6 +125,9 @@ function hideLoading() {
 async function init() {
     console.log('Initializing Autocross Telemetry Analyzer...');
 
+    // The tablet screen stays on while an autocross page is open
+    window.KeepAwake?.set(true);
+
     // Load "Keep latest run" preference
     const savedPreference = localStorage.getItem('mostRecentOnTop');
     if (savedPreference !== null) {
