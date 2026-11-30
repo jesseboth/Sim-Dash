@@ -77,6 +77,7 @@ type Recorder struct {
 	launchTimes  []time.Time
 
 	stagedUntil time.Time // the car stood at the start with the timer at 0 until this time
+	stillAt     time.Time // last time the car stood still with the timer at 0
 	staged      bool
 
 	pending *endedRun // run after a timer reset, until LastLap shows a finish or lastLapWait ends
@@ -146,11 +147,7 @@ func (r *Recorder) Update(f Frame) {
 
 	// Time 0 is where the timer started; the launch before it has negative times
 	if !r.runActive && timer > 0 && r.prevTimer == 0 {
-		r.startRun(timer, now)
-		// A timer that starts with a jump has a penalty at the start, for example a jump start
-		if !r.prevFrame.IsZero() {
-			r.checkPenalty(timer, now)
-		}
+		r.tryStart(timer, now)
 	}
 
 	if r.runActive && r.prevTimer > 0 {
@@ -166,6 +163,7 @@ func (r *Recorder) Update(f Frame) {
 	if !r.runActive {
 		if timer == 0 && f.Sample.Speed < launchSpeed {
 			r.stagedUntil = now.Add(stagedHold)
+			r.stillAt = now
 		}
 		r.syncStaged(now)
 		r.bufferLaunch(f.Sample, now)
@@ -205,14 +203,42 @@ func (r *Recorder) Update(f Frame) {
 	}
 }
 
-// checkPenalty finds a penalty: the timer goes forward by a multiple of penaltyStep more than the clock
-func (r *Recorder) checkPenalty(timer float32, now time.Time) {
+// tryStart starts a run when the timer leaves 0. A timer that starts with a penalty jump
+// (a jump start) starts a run only when the car stood at the start before it. Any other
+// timer that is already running is a run in progress: it is not recorded.
+func (r *Recorder) tryStart(timer float32, now time.Time) {
+	switch {
+	case timer < rewindMin:
+		r.startRun(timer, now)
+	case r.penaltyJump(timer, now) > 0 && !r.stillAt.IsZero() && now.Sub(r.stillAt) < launchMaxLength:
+		r.startRun(timer, now)
+		r.checkPenalty(timer, now)
+	default:
+		log.Printf("Run in progress at %.1f s: not recorded until the timer starts again", timer)
+	}
+}
+
+// penaltyJump is the penalty in a timer step: the step less the clock time, when it is near a
+// multiple of penaltyStep. It is 0 for any other step.
+func (r *Recorder) penaltyJump(timer float32, now time.Time) float64 {
+	if r.prevFrame.IsZero() {
+		return 0
+	}
 	jump := float64(timer-r.prevTimer) - now.Sub(r.prevFrame).Seconds()
 	steps := math.Round(jump / penaltyStep)
 	if steps < 1 || steps*penaltyStep > penaltyMax || math.Abs(jump-steps*penaltyStep) > penaltyMatch {
+		return 0
+	}
+	return steps * penaltyStep
+}
+
+// checkPenalty finds a penalty: the timer goes forward by a multiple of penaltyStep more than the clock
+func (r *Recorder) checkPenalty(timer float32, now time.Time) {
+	seconds := r.penaltyJump(timer, now)
+	if seconds == 0 {
 		return
 	}
-	p := util.Penalty{Time: roundTo(r.prevTimer, 3), Seconds: float32(steps * penaltyStep)}
+	p := util.Penalty{Time: roundTo(r.prevTimer, 3), Seconds: float32(seconds)}
 	r.penalties = append(r.penalties, p)
 	util.SetRunPenalty(penaltyTotal(r.penalties))
 	log.Printf("Penalty: +%.0f s at %.1f s", p.Seconds, p.Time)
@@ -263,6 +289,7 @@ func (r *Recorder) startRun(timer float32, now time.Time) {
 		r.buffer = append(r.buffer, sample)
 	}
 	r.clearLaunch()
+	r.stillAt = time.Time{}
 	r.cones = 0
 	r.penalties = nil
 	util.SetRunPenalty(0)
