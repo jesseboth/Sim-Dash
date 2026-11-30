@@ -19,7 +19,7 @@
 /* The dash scales as one picture. --u is one pixel of the 1920 px wide reference screen;
    sizes use it so they keep their size relative to the dash on every screen. The dash is
    at most as wide as fits the screen height; on a wider screen it moves right by half the
-   unused width, so it is centred. Scale Dash sets top, left, width and zoom on top of this. */
+   unused width, so it is centred. config.js places it in the shared dash frame. */
 #all {
   position: absolute;
   top: 0;

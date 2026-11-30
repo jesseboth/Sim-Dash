@@ -26,14 +26,44 @@ async function getConfig() {
     }
 }
 
+// Every dash fits the same frame, so one Scale Dash position suits all dashes.
+// The frame is centred below the shift lights; zoom scales it about its centre and
+// top moves it down in % of the screen height.
+var FRAME_ASPECT = 2.2;
+var dashPosition = { top: 0, zoom: 100 };
+
+function placeDash() {
+    const el = document.querySelector('body > .size, body > #all');
+    if (!el) return;
+
+    // The drawn part of the dash, as fractions of its box: "left top right bottom"
+    const f = (el.dataset.content || '0 0 1 1').split(/\s+/).map(Number);
+    el.style.transform = 'none';
+    const r = el.getBoundingClientRect();
+    const cw = (f[2] - f[0]) * r.width, ch = (f[3] - f[1]) * r.height;
+    if (!cw || !ch) return;
+    const cx = r.left + (f[0] + f[2]) / 2 * r.width;
+    const cy = r.top + (f[1] + f[3]) / 2 * r.height;
+
+    const W = window.innerWidth, H = window.innerHeight;
+    const fw = Math.min(0.94 * W, 0.86 * H * FRAME_ASPECT);
+    const fh = fw / FRAME_ASPECT;
+    const tx = W / 2;
+    const ty = 0.10 * H + 0.88 * H / 2 + dashPosition.top / 100 * H;
+    const s = Math.min(fw / cw, fh / ch) * dashPosition.zoom / 100;
+
+    el.style.transformOrigin = '0 0';
+    el.style.transform = `translate(${tx - r.left - s * (cx - r.left)}px, ${ty - r.top - s * (cy - r.top)}px) scale(${s})`;
+}
+
+window.addEventListener('resize', placeDash);
+document.addEventListener('DOMContentLoaded', placeDash);
+
 async function getDashPosition(scale) {
-    if (scale != null) {
-        data = scale.return
-        document.getElementById("all").style.top = data.top;
-        document.getElementById("all").style.left = data.left;
-        document.getElementById("all").style.width = data.width;
-        document.getElementById("all").style.zoom = data.zoom;
+    if (scale != null && scale.return) {
+        dashPosition = { top: parseFloat(scale.return.top) || 0, zoom: parseFloat(scale.return.zoom) || 100 };
     }
+    placeDash();
 }
 
 dash = null;
