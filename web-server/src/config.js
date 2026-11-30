@@ -52,7 +52,8 @@ function placeDash() {
     const fh = screen ? H : fw / FRAME_ASPECT;
     const tx = W / 2;
     const ty = (screen ? H / 2 : 0.10 * H + 0.88 * H / 2) + dashPosition.top / 100 * H;
-    const s = Math.min(fw / cw, fh / ch) * dashPosition.zoom / 100;
+    // data-scale: a base size for a dash that looks small in the frame
+    const s = Math.min(fw / cw, fh / ch) * (parseFloat(el.dataset.scale) || 1) * dashPosition.zoom / 100;
 
     el.style.transformOrigin = '0 0';
     el.style.transform = `translate(${tx - r.left - s * (cx - r.left)}px, ${ty - r.top - s * (cy - r.top)}px) scale(${s})`;
