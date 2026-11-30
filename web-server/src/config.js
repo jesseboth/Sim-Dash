@@ -45,11 +45,13 @@ function placeDash() {
     const cx = r.left + (f[0] + f[2]) / 2 * r.width;
     const cy = r.top + (f[1] + f[3]) / 2 * r.height;
 
+    // data-frame="screen": the dash fills the whole screen, without room for shift lights
     const W = window.innerWidth, H = window.innerHeight;
-    const fw = Math.min(0.94 * W, 0.86 * H * FRAME_ASPECT);
-    const fh = fw / FRAME_ASPECT;
+    const screen = el.dataset.frame === 'screen';
+    const fw = screen ? W : Math.min(0.94 * W, 0.86 * H * FRAME_ASPECT);
+    const fh = screen ? H : fw / FRAME_ASPECT;
     const tx = W / 2;
-    const ty = 0.10 * H + 0.88 * H / 2 + dashPosition.top / 100 * H;
+    const ty = (screen ? H / 2 : 0.10 * H + 0.88 * H / 2) + dashPosition.top / 100 * H;
     const s = Math.min(fw / cw, fh / ch) * dashPosition.zoom / 100;
 
     el.style.transformOrigin = '0 0';
