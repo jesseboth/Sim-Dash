@@ -147,6 +147,10 @@ func (r *Recorder) Update(f Frame) {
 	// Time 0 is where the timer started; the launch before it has negative times
 	if !r.runActive && timer > 0 && r.prevTimer == 0 {
 		r.startRun(timer, now)
+		// A timer that starts with a jump has a penalty at the start, for example a jump start
+		if !r.prevFrame.IsZero() {
+			r.checkPenalty(timer, now)
+		}
 	}
 
 	if r.runActive && r.prevTimer > 0 {
