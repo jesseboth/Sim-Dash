@@ -776,7 +776,30 @@ const AutocrossRecorder = (function() {
     let failedPolls = 0;
     const OFFLINE_AFTER_FAILURES = 10; // 2 s of failed polls
 
+    // The screen stays on while recording and the game sent telemetry in the last hour
+    const KEEP_AWAKE_IDLE_MS = 60 * 60 * 1000;
+    let keepAwakeInterval = null;
+    let streamSeenAt = 0;
+
+    async function checkKeepAwake() {
+        if (await getLiveTelemetry()) streamSeenAt = Date.now();
+        window.KeepAwake?.set(state === STATE.RECORDING && Date.now() - streamSeenAt < KEEP_AWAKE_IDLE_MS);
+    }
+
+    function startKeepAwake() {
+        if (keepAwakeInterval) return;
+        checkKeepAwake();
+        keepAwakeInterval = setInterval(checkKeepAwake, 10000);
+    }
+
+    function stopKeepAwake() {
+        clearInterval(keepAwakeInterval);
+        keepAwakeInterval = null;
+        window.KeepAwake?.set(false);
+    }
+
     function startStatusPolling() {
+        startKeepAwake();
         if (statusPollingInterval) return;
 
         statusPollingInterval = setInterval(async () => {
@@ -857,6 +880,7 @@ const AutocrossRecorder = (function() {
     }
 
     function stopStatusPolling() {
+        stopKeepAwake();
         if (statusPollingInterval) {
             clearInterval(statusPollingInterval);
             statusPollingInterval = null;
