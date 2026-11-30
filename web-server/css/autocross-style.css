@@ -1868,6 +1868,36 @@ body.runs-collapsed {
     color: var(--text-primary);
 }
 
+/* Penalty the game added to the run timer */
+.live-penalty {
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: clamp(1.75rem, 5vw, 3.5rem);
+    line-height: 1;
+    color: #ffb020;
+}
+
+.live-penalty.hidden {
+    display: none;
+}
+
+.live-penalty.flash {
+    animation: live-penalty-flash 0.4s ease-in-out 4;
+}
+
+@keyframes live-penalty-flash {
+    50% { opacity: 0.2; }
+}
+
+.live-overlay.live-result .live-penalty {
+    display: none;
+}
+
+.run-penalty {
+    color: #ffb020;
+    font-weight: 600;
+}
+
 .live-delta {
     font-family: var(--font-mono);
     font-weight: 800;

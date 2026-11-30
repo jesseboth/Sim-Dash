@@ -92,6 +92,7 @@ const AutocrossLive = (function () {
         if (status.isRecording && !runActive) {
             prepareReference();
         }
+        if (status.runActive) setPenalty(Number(status.penalty) || 0);
 
         if (status.runActive && !runActive) {
             startRun();
@@ -135,6 +136,7 @@ const AutocrossLive = (function () {
         setText('liveResult', '');
         setText('liveSector', '');
         setText('liveElapsed', formatLapTime(0));
+        setPenalty(0);
         sectorSplits = [];
         setDelta(null);
         renderSectorPills();
@@ -312,6 +314,21 @@ const AutocrossLive = (function () {
     }
 
     // --- Display ---
+    // Penalty the game added to the timer in this run; it flashes when it changes
+    let shownPenalty = 0;
+    function setPenalty(seconds) {
+        const el = document.getElementById('livePenalty');
+        if (!el || seconds === shownPenalty) return;
+        shownPenalty = seconds;
+        el.textContent = `PENALTY +${seconds}s`;
+        el.classList.toggle('hidden', seconds <= 0);
+        el.classList.remove('flash');
+        if (seconds > 0) {
+            void el.offsetWidth; // restart the animation
+            el.classList.add('flash');
+        }
+    }
+
     // Time difference to the reference and the main pill; hidden when there is no reference
     function setDelta(delta) {
         const el = document.getElementById('liveDelta');
@@ -397,6 +414,7 @@ const AutocrossLive = (function () {
 
         const dnf = newest.isValid === false;
         const lines = [`Run ${AutocrossApp.getRunNumber(newest.runId)}  ${dnf ? 'DNF' : formatLapTime(newest.lapTime)}`];
+        if (penaltyText(newest)) lines.push(penaltyText(newest).toUpperCase());
         let delta = null;
         if (!dnf && reference && reference.runId !== newest.runId) {
             delta = newest.lapTime - reference.lapTime;

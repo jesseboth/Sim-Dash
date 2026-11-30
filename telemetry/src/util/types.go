@@ -47,6 +47,7 @@ type AutocrossRun struct {
     CarID      string              `json:"carId"`
     TrackID    string              `json:"trackId"`
     Cones      int                 `json:"cones"`
+    Penalties  []Penalty           `json:"penalties,omitempty"`
     Name       string              `json:"name,omitempty"`
     Driver     string              `json:"driver,omitempty"`
     Car        string              `json:"car,omitempty"`
@@ -54,6 +55,12 @@ type AutocrossRun struct {
     IsValid    bool                `json:"isValid"`
     Telemetry  AutocrossTelemetry  `json:"telemetry"`
     Statistics AutocrossStatistics `json:"statistics"`
+}
+
+// Penalty is time that the game added to the run timer in one step
+type Penalty struct {
+    Time    float32 `json:"time"`    // run time where the game added it
+    Seconds float32 `json:"seconds"`
 }
 
 // AutocrossTelemetry holds all telemetry arrays
@@ -124,6 +131,7 @@ type RecordingState struct {
     Game        string  `json:"game"`       // game of this telemetry process
     CanRecord   bool    `json:"canRecord"`  // false when the game sends no run timer
     TrackID     int32   `json:"trackId"`    // track ID of the last packet, 0 when unknown
+    Penalty     float32 `json:"penalty"`    // seconds of penalties in the run in progress
 }
 
 // Top10Entry represents a top 10 run entry

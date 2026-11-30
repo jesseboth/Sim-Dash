@@ -75,6 +75,19 @@ function getAdjustedTime(run) {
     return getScratchTime(run) + ((run.cones || 0) * CONE_PENALTY);
 }
 
+// Seconds of penalties that the game added to the run timer (included in lapTime)
+function getPenaltySeconds(run) {
+    return (run.penalties || []).reduce((sum, p) => sum + (Number(p.seconds) || 0), 0);
+}
+
+// Text for the penalties of a run, for example "+5s penalty" or "2 penalties +15s"
+function penaltyText(run) {
+    const n = (run.penalties || []).length;
+    if (n === 0) return '';
+    const total = getPenaltySeconds(run);
+    return n === 1 ? `+${total}s penalty` : `${n} penalties +${total}s`;
+}
+
 // Compare two times; DNF runs (Infinity) are equal to each other
 function compareTimes(a, b) {
     return a === b ? 0 : a - b;
@@ -889,6 +902,7 @@ function renderRunsList() {
                     ${run.driver ? `<span class="run-driver">👤 ${escapeHtml(run.driver)}</span>` : ''}
                     ${showCar && getRunCarName(run) ? `<span class="run-car">🚗 ${escapeHtml(getRunCarName(run))}</span>` : ''}
                     ${run.carClass ? `<span class="run-class">🏷 ${escapeHtml(run.carClass)}</span>` : ''}
+                    ${penaltyText(run) ? `<span class="run-penalty" title="${escapeHtml((run.penalties || []).map(p => `+${p.seconds}s at ${formatLapTime(p.time)}`).join(', '))}">⚠ ${penaltyText(run)}</span>` : ''}
                     ${cones > 0 ? `<span style="color: var(--accent-warning)">🚧 ${cones} cone${cones !== 1 ? 's' : ''} (+${cones * CONE_PENALTY}s)</span>` : ''}
                     ${isDnf(run) ? `<span style="color: var(--accent-secondary)">Stopped at ${formatLapTime(run.lapTime)}</span>` : ''}
                 </div>

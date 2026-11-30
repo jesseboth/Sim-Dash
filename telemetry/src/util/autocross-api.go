@@ -260,6 +260,13 @@ func UpdateRecordingElapsed(elapsed float64) {
 	recordingState.RunActive = true
 }
 
+// SetRunPenalty sets the seconds of penalties in the run in progress
+func SetRunPenalty(seconds float32) {
+	recordingMutex.Lock()
+	defer recordingMutex.Unlock()
+	recordingState.Penalty = seconds
+}
+
 // NotifyRunSaved signals that an auto-detected run was saved
 func NotifyRunSaved() {
 	recordingMutex.Lock()
@@ -267,6 +274,7 @@ func NotifyRunSaved() {
 	recordingState.RunSavedAt = time.Now().UnixMilli()
 	recordingState.RunActive = false
 	recordingState.Elapsed = 0
+	recordingState.Penalty = 0
 }
 
 // UpdateTrackID sets the live track ID, so the page can move recording to the course of a new track
@@ -289,6 +297,7 @@ func NotifyRunDiscarded() {
 	defer recordingMutex.Unlock()
 	recordingState.RunActive = false
 	recordingState.Elapsed = 0
+	recordingState.Penalty = 0
 }
 
 // StopRecording stops the recording (called by game loop on user stop)
@@ -298,5 +307,6 @@ func StopRecording() {
 	recordingState.IsRecording = false
 	recordingState.RunActive = false
 	recordingState.Elapsed = 0
+	recordingState.Penalty = 0
 	saveArmedState()
 }

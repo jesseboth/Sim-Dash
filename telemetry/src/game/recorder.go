@@ -42,6 +42,9 @@ const (
 	armedTimeout     = time.Hour              // armed with no game data for this time: disarm
 	stagedHold       = time.Second            // staged stays on for this time after the last frame at the start
 	maxTimer         = 6 * 60 * 60            // s; a larger timer is not a run time (a game sends junk at pause or restart)
+	penaltyStep      = 5.0                    // s; the game adds penalties to the timer in steps of this size
+	penaltyMax       = 30.0                   // s; largest penalty in one timer step
+	penaltyMatch     = 0.75                   // s; a timer step is a penalty when it is this near a multiple of penaltyStep
 )
 
 // Recorder finds runs in the frames of any game and saves them for the armed course
@@ -56,6 +59,8 @@ type Recorder struct {
 	runStarted time.Time // wall clock at timer 0
 	buffer     []util.TelemetrySample
 	prevTimer  float32 // -1 until the first frame after arming, so a run in progress is not recorded
+	prevFrame  time.Time
+	penalties  []util.Penalty
 	progress   float32
 	cones      int
 	lastPacket time.Time
@@ -82,6 +87,7 @@ type endedRun struct {
 	samples    []util.TelemetrySample
 	finalTimer float32
 	cones      int
+	penalties  []util.Penalty
 	deadline   time.Time
 }
 
@@ -143,7 +149,11 @@ func (r *Recorder) Update(f Frame) {
 		r.startRun(timer, now)
 	}
 
+	if r.runActive && r.prevTimer > 0 {
+		r.checkPenalty(timer, now)
+	}
 	r.prevTimer = timer
+	r.prevFrame = now
 	if r.runActive {
 		r.progress = f.Progress
 		r.cones = f.Cones // the plugin count stops at the finish, so its last value is the count of the run
@@ -191,6 +201,27 @@ func (r *Recorder) Update(f Frame) {
 	}
 }
 
+// checkPenalty finds a penalty: the timer goes forward by a multiple of penaltyStep more than the clock
+func (r *Recorder) checkPenalty(timer float32, now time.Time) {
+	jump := float64(timer-r.prevTimer) - now.Sub(r.prevFrame).Seconds()
+	steps := math.Round(jump / penaltyStep)
+	if steps < 1 || steps*penaltyStep > penaltyMax || math.Abs(jump-steps*penaltyStep) > penaltyMatch {
+		return
+	}
+	p := util.Penalty{Time: roundTo(r.prevTimer, 3), Seconds: float32(steps * penaltyStep)}
+	r.penalties = append(r.penalties, p)
+	util.SetRunPenalty(penaltyTotal(r.penalties))
+	log.Printf("Penalty: +%.0f s at %.1f s", p.Seconds, p.Time)
+}
+
+func penaltyTotal(penalties []util.Penalty) float32 {
+	var total float32
+	for _, p := range penalties {
+		total += p.Seconds
+	}
+	return total
+}
+
 // syncArmed follows the armed state of the API. It returns false while not armed.
 func (r *Recorder) syncArmed() bool {
 	api := util.GetRecordingState()
@@ -229,6 +260,8 @@ func (r *Recorder) startRun(timer float32, now time.Time) {
 	}
 	r.clearLaunch()
 	r.cones = 0
+	r.penalties = nil
+	util.SetRunPenalty(0)
 	r.progress = -1
 	r.freezeValue = timer
 	r.freezeTime = now
@@ -254,6 +287,7 @@ func (r *Recorder) endReset(f Frame, now time.Time) {
 			samples:    append([]util.TelemetrySample(nil), r.buffer...),
 			finalTimer: final,
 			cones:      r.cones,
+			penalties:  r.penalties,
 			deadline:   now.Add(lastLapWait),
 		}
 		r.reset()
@@ -269,10 +303,10 @@ func (r *Recorder) checkPending(lastLap float32, now time.Time) {
 	}
 	if lapTimeAgrees(lastLap, p.finalTimer) {
 		r.pending = nil
-		r.save(p.samples, lastLap, p.cones, true, "timer reset")
+		r.save(p.samples, lastLap, p.cones, p.penalties, true, "timer reset")
 	} else if now.After(p.deadline) {
 		r.pending = nil
-		r.save(p.samples, p.finalTimer, p.cones, false, "restart")
+		r.save(p.samples, p.finalTimer, p.cones, p.penalties, false, "restart")
 	}
 }
 
@@ -295,7 +329,7 @@ func (r *Recorder) endRun(lastLap, finalTimer float32, reason string) {
 	if lapTimeAgrees(lastLap, finalTimer) {
 		lapTime = lastLap
 	}
-	r.save(r.buffer, lapTime, r.cones, true, reason)
+	r.save(r.buffer, lapTime, r.cones, r.penalties, true, reason)
 	r.reset()
 }
 
@@ -305,7 +339,7 @@ func (r *Recorder) endDNF(finalTimer float32, reason string) {
 		r.discard(finalTimer, reason)
 		return
 	}
-	r.save(r.buffer, finalTimer, r.cones, false, reason)
+	r.save(r.buffer, finalTimer, r.cones, r.penalties, false, reason)
 	r.reset()
 }
 
@@ -318,11 +352,11 @@ func (r *Recorder) discard(finalTimer float32, reason string) {
 }
 
 // save writes a run and tells the page
-func (r *Recorder) save(samples []util.TelemetrySample, lapTime float32, cones int, finished bool, reason string) {
+func (r *Recorder) save(samples []util.TelemetrySample, lapTime float32, cones int, penalties []util.Penalty, finished bool, reason string) {
 	if r.debug {
 		log.Printf("Run saved - %s, finished %v, %.3f s", reason, finished, lapTime)
 	}
-	r.saveRun(samples, lapTime, cones, finished)
+	r.saveRun(samples, lapTime, cones, penalties, finished)
 	util.NotifyRunSaved()
 }
 
@@ -352,6 +386,7 @@ func (r *Recorder) checkArmedTimeout() {
 
 func (r *Recorder) reset() {
 	r.runActive = false
+	r.penalties = nil
 	r.buffer = r.buffer[:0]
 	r.progress = -1
 	r.clearLaunch()
@@ -426,6 +461,19 @@ func (r *Recorder) dropAfter(t float64) {
 		keep--
 	}
 	r.buffer = r.buffer[:keep]
+
+	// Penalties after a rewind point are taken back with the samples
+	n := 0
+	for _, p := range r.penalties {
+		if float64(p.Time) < t {
+			r.penalties[n] = p
+			n++
+		}
+	}
+	if n < len(r.penalties) {
+		r.penalties = r.penalties[:n]
+		util.SetRunPenalty(penaltyTotal(r.penalties))
+	}
 }
 
 // trimAfterFreeze removes the samples after the timer stopped, so the run ends at the finish
@@ -449,13 +497,14 @@ func absFloat32(x float32) float32 {
 }
 
 // saveRun saves the recorded run to disk
-func (r *Recorder) saveRun(samples []util.TelemetrySample, lapTime float32, cones int, finished bool) {
+func (r *Recorder) saveRun(samples []util.TelemetrySample, lapTime float32, cones int, penalties []util.Penalty, finished bool) {
 	if len(samples) == 0 {
 		log.Println("No telemetry data to save")
 		return
 	}
 
 	runData := r.prepareRunData(samples, lapTime, cones, finished)
+	runData.Penalties = penalties
 
 	runDir := filepath.Join("data", "autocross", r.courseID, "runs")
 	if err := os.MkdirAll(runDir, 0755); err != nil {
