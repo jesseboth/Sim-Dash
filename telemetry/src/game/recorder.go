@@ -42,9 +42,9 @@ const (
 	armedTimeout     = time.Hour              // armed with no game data for this time: disarm
 	stagedHold       = time.Second            // staged stays on for this time after the last frame at the start
 	maxTimer         = 6 * 60 * 60            // s; a larger timer is not a run time (a game sends junk at pause or restart)
-	penaltyStep      = 5.0                    // s; the game adds penalties to the timer in steps of this size
+	penaltyMin       = 2.0                    // s; smallest penalty; the game adds penalties in whole seconds
 	penaltyMax       = 30.0                   // s; largest penalty in one timer step
-	penaltyMatch     = 0.75                   // s; a timer step is a penalty when it is this near a multiple of penaltyStep
+	penaltyMatch     = 0.25                   // s; a timer step is a penalty when it is this near a whole second
 )
 
 // Recorder finds runs in the frames of any game and saves them for the armed course
@@ -219,20 +219,20 @@ func (r *Recorder) tryStart(timer float32, now time.Time) {
 }
 
 // penaltyJump is the penalty in a timer step: the step less the clock time, when it is near a
-// multiple of penaltyStep. It is 0 for any other step.
+// whole number of seconds from penaltyMin to penaltyMax. It is 0 for any other step.
 func (r *Recorder) penaltyJump(timer float32, now time.Time) float64 {
 	if r.prevFrame.IsZero() {
 		return 0
 	}
 	jump := float64(timer-r.prevTimer) - now.Sub(r.prevFrame).Seconds()
-	steps := math.Round(jump / penaltyStep)
-	if steps < 1 || steps*penaltyStep > penaltyMax || math.Abs(jump-steps*penaltyStep) > penaltyMatch {
+	seconds := math.Round(jump)
+	if seconds < penaltyMin || seconds > penaltyMax || math.Abs(jump-seconds) > penaltyMatch {
 		return 0
 	}
-	return steps * penaltyStep
+	return seconds
 }
 
-// checkPenalty finds a penalty: the timer goes forward by a multiple of penaltyStep more than the clock
+// checkPenalty finds a penalty: the timer goes forward by whole seconds more than the clock
 func (r *Recorder) checkPenalty(timer float32, now time.Time) {
 	seconds := r.penaltyJump(timer, now)
 	if seconds == 0 {
