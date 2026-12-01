@@ -16,7 +16,11 @@ const acNewFieldsLength = 12
 
 // AssettoLoop is the main loop for Assetto Corsa telemetry
 func AssettoLoop(game string, conn *net.UDPConn, telemArray []util.Telemetry, totalLength int, debug bool) {
-	log.Println("Starting Assetto Corsa Telemetry")
+	if game == "ACR" {
+		log.Println("Starting Assetto Corsa Rally Telemetry")
+	} else {
+		log.Println("Starting Assetto Corsa Telemetry")
+	}
 
 	recorder := NewRecorder(game, debug)
 	for {

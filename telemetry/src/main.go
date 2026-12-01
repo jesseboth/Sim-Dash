@@ -45,7 +45,12 @@ func main() {
         log.Println("Debug mode enabled")
     }
 
-    var formatFile = "packets/" + gameSTR + "_packetformat.dat"
+    // The SimDashRelay sends AC Rally data as the Assetto Corsa packet
+    formatName := gameSTR
+    if gameSTR == "ACR" {
+        formatName = "AC"
+    }
+    var formatFile = "packets/" + formatName + "_packetformat.dat"
 
     // Load lines from packet format file
     var lines []string
@@ -157,7 +162,7 @@ func main() {
         go game.ForzaLoop(gameSTR, listener, telemArray, totalLength, debugMode)
     } else if game.Dirt(gameSTR) {
         go game.DirtLoop(gameSTR, listener, telemArray, totalLength, debugMode)
-    } else if gameSTR == "AC" || gameSTR == "ASSETTO" {
+    } else if gameSTR == "AC" || gameSTR == "ASSETTO" || gameSTR == "ACR" {
         go game.AssettoLoop(gameSTR, listener, telemArray, totalLength, debugMode)
     } else {
         go game.DefaultLoop(gameSTR, listener, telemArray, totalLength, debugMode)

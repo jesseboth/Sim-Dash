@@ -137,6 +137,10 @@
         {
           "name": "Assetto Corsa Competizione",
           "id": "ACC"
+        },
+        {
+          "name": "Assetto Corsa Rally",
+          "id": "ACR"
         }
       ]
     }
