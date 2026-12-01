@@ -141,18 +141,19 @@ func default_readData(conn *net.UDPConn, telemArray []util.Telemetry, totalLengt
     if timer, ok := f32map["CurrentLap"]; ok {
         progress := float32(-1)
         var trackID int32
+        sample := defaultSample(f32map, u8map)
         if length, ok := f64map["StageLength"]; ok {
             if length > 0 {
                 progress = float32(f64map["Odometer"] / length)
             }
-            trackID = stageID(length)
+            trackID = stages.trackID(length, progress, timer, sample)
             combinedMap["TrackId"] = trackID
         }
         recorder.Update(Frame{
             Timer:    timer,
             Progress: progress,
             TrackID:  trackID,
-            Sample:   defaultSample(f32map, u8map),
+            Sample:   sample,
         })
     }
 

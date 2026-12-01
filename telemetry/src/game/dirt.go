@@ -158,7 +158,8 @@ func DirtReadData(conn *net.UDPConn, telemArray []util.Telemetry, totalLength in
     if f32map["StageLength"] > 0 {
         progress = f32map["StageProgress"]
     }
-    trackID := stageID(float64(f32map["StageLength"]))
+    sample := dirtSample(f32map)
+    trackID := stages.trackID(float64(f32map["StageLength"]), progress, f32map["CurrentLap"], sample)
     combinedMap["TrackId"] = trackID
     recorder.Update(Frame{
         Timer:    f32map["CurrentLap"],
@@ -166,7 +167,7 @@ func DirtReadData(conn *net.UDPConn, telemArray []util.Telemetry, totalLength in
         HasLastLap: true,
         Progress: progress,
         TrackID:  trackID,
-        Sample:   dirtSample(f32map),
+        Sample:   sample,
     })
 
     // RPM values are sent divided by 10. Fields missing from the packet format are skipped.

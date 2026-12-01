@@ -312,11 +312,9 @@ const AutocrossRecorder = (function() {
             return course.courseId;
         }
 
-        // Rally stage IDs are the stage length in metres
         const trackMappings = await getTrackMappings();
         const isStage = lastTelemetry && lastTelemetry.StageLength !== undefined;
-        const trackName = trackMappings[trackId]
-            || (isStage ? `Stage ${(Number(trackId) / 1000).toFixed(2)} km` : `Track ${trackId}`);
+        const trackName = trackMappings[trackId] || (isStage ? stageName(trackId) : `Track ${trackId}`);
 
         // One course for this track: use it. More than one: ask which.
         const matches = courses.filter(c => !c.isArchived && c.trackId === trackId);
@@ -335,6 +333,16 @@ const AutocrossRecorder = (function() {
         const course = await createCourse(trackName, trackId);
         notifyCourseSelected(course.courseId, `Created course "${trackName}" for this track`);
         return course.courseId;
+    }
+
+    // Rally stage IDs are the stage length in metres + start number × 1000000. A stage and its
+    // reverse have the same length and a different start.
+    function stageName(trackId) {
+        const id = Number(trackId);
+        const start = Math.floor(id / 1000000);
+        const name = `Stage ${((id % 1000000) / 1000).toFixed(2)} km`;
+        if (!start) return name;
+        return start === 1 ? `${name} (other direction)` : `${name} (start ${start + 1})`;
     }
 
     function notifyCourseSelected(courseId, message) {
