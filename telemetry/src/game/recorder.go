@@ -73,6 +73,7 @@ type Recorder struct {
 	lastTrackID int32
 	lastClass   string
 
+	launch       launchTimer
 	launchBuffer []util.TelemetrySample // samples from the launch, before the timer starts
 	launchTimes  []time.Time
 
@@ -155,6 +156,7 @@ func (r *Recorder) Update(f Frame) {
 	}
 	r.prevTimer = timer
 	r.prevFrame = now
+	r.launch.frame(now, f.Sample.Speed)
 	if r.runActive {
 		r.progress = f.Progress
 		r.cones = f.Cones // the plugin count stops at the finish, so its last value is the count of the run
@@ -289,6 +291,7 @@ func (r *Recorder) startRun(timer float32, now time.Time) {
 		r.buffer = append(r.buffer, sample)
 	}
 	r.clearLaunch()
+	r.launch.start(r.runStarted)
 	r.stillAt = time.Time{}
 	r.cones = 0
 	r.penalties = nil
@@ -421,6 +424,7 @@ func (r *Recorder) reset() {
 	r.buffer = r.buffer[:0]
 	r.progress = -1
 	r.clearLaunch()
+	r.launch = launchTimer{}
 }
 
 // watch ends a finished stage when the game stops sending packets at the finish, and

@@ -5,6 +5,7 @@ const AutocrossLive = (function () {
     const POLL_MS = 50;
     const RESULT_SHOW_MS = 30000;
     const STAGED_HOLD_MS = 5000;    // the ready screen stays this long after the car leaves the start
+    const LAUNCH_SHOW_MS = 5000;    // the reaction and 60 ft times stay this long after the last one
     const SAVE_WAIT_MS = 4000;      // how long to wait for the saved run after the run ends
     const PILL_RANGE = 2.0;         // seconds at the end of the main pill
     const SECTOR_PILL_RANGE = 1.0;  // seconds at the end of a sector pill
@@ -92,7 +93,10 @@ const AutocrossLive = (function () {
         if (status.isRecording && !runActive) {
             prepareReference();
         }
-        if (status.runActive) setPenalty(Number(status.penalty) || 0);
+        if (status.runActive) {
+            setPenalty(Number(status.penalty) || 0);
+            setLaunch(status.reaction, status.sixtyFoot);
+        }
 
         if (status.runActive && !runActive) {
             startRun();
@@ -137,6 +141,7 @@ const AutocrossLive = (function () {
         setText('liveSector', '');
         setText('liveElapsed', formatLapTime(0));
         setPenalty(0);
+        setLaunch();
         sectorSplits = [];
         setDelta(null);
         renderSectorPills();
@@ -327,6 +332,28 @@ const AutocrossLive = (function () {
             void el.offsetWidth; // restart the animation
             el.classList.add('flash');
         }
+    }
+
+    // Reaction time (timer start to the car moving) and 60 ft time, shown for LAUNCH_SHOW_MS
+    let shownLaunch = '';
+    let launchTimer = null;
+    function setLaunch(reaction, sixtyFoot) {
+        const el = document.getElementById('liveLaunch');
+        const key = `${reaction ?? ''}|${sixtyFoot ?? ''}`;
+        if (!el || key === shownLaunch) return;
+        shownLaunch = key;
+        clearTimeout(launchTimer);
+        if (reaction == null) {
+            el.classList.add('hidden');
+            return;
+        }
+        const parts = [reaction < 0
+            ? `<span class="jump">JUMP ${reaction.toFixed(3)}</span>`
+            : `REACTION ${reaction.toFixed(3)}`];
+        if (sixtyFoot != null) parts.push(`60 FT ${sixtyFoot.toFixed(3)}`);
+        el.innerHTML = parts.join(' · ');
+        el.classList.remove('hidden');
+        launchTimer = setTimeout(() => el.classList.add('hidden'), LAUNCH_SHOW_MS);
     }
 
     // Time difference to the reference and the main pill; hidden when there is no reference

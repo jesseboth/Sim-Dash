@@ -132,6 +132,8 @@ type RecordingState struct {
     CanRecord   bool    `json:"canRecord"`  // false when the game sends no run timer
     TrackID     int32   `json:"trackId"`    // track ID of the last packet, 0 when unknown
     Penalty     float32 `json:"penalty"`    // seconds of penalties in the run in progress
+    Reaction    *float64 `json:"reaction,omitempty"`  // s from the timer start to the car moving; negative is a jump start
+    SixtyFoot   *float64 `json:"sixtyFoot,omitempty"` // s from the car moving to 60 ft driven
 }
 
 // Top10Entry represents a top 10 run entry

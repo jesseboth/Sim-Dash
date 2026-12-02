@@ -267,6 +267,14 @@ func SetRunPenalty(seconds float32) {
 	recordingState.Penalty = seconds
 }
 
+// SetLaunch sets the reaction and 60 ft times of the run in progress; nil when not known
+func SetLaunch(reaction, sixtyFoot *float64) {
+	recordingMutex.Lock()
+	defer recordingMutex.Unlock()
+	recordingState.Reaction = reaction
+	recordingState.SixtyFoot = sixtyFoot
+}
+
 // NotifyRunSaved signals that an auto-detected run was saved
 func NotifyRunSaved() {
 	recordingMutex.Lock()
