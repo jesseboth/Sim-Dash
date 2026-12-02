@@ -1902,10 +1902,6 @@ body.runs-collapsed {
     color: var(--text-secondary);
 }
 
-.live-launch .jump {
-    color: #ffb020;
-}
-
 .live-launch.hidden,
 .live-overlay.live-result .live-launch {
     display: none;

@@ -346,14 +346,12 @@ const AutocrossLive = (function () {
         if (!el || key === shownLaunch) return;
         shownLaunch = key;
         clearTimeout(launchTimer);
-        launchOn = reaction != null;
+        launchOn = reaction != null && reaction >= 0; // a jump start shows its penalty
         showLaunch();
         if (!launchOn) return;
-        const parts = [reaction < 0
-            ? `<span class="jump">JUMP ${reaction.toFixed(3)}</span>`
-            : `REACTION ${reaction.toFixed(3)}`];
+        const parts = [`REACTION ${reaction.toFixed(3)}`];
         if (sixtyFoot != null) parts.push(`60 FT ${sixtyFoot.toFixed(3)}`);
-        el.innerHTML = parts.join(' · ');
+        el.textContent = parts.join(' · ');
         launchTimer = setTimeout(() => {
             launchOn = false;
             showLaunch();
