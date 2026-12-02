@@ -5,7 +5,7 @@ const AutocrossLive = (function () {
     const POLL_MS = 50;
     const RESULT_SHOW_MS = 30000;
     const STAGED_HOLD_MS = 5000;    // the ready screen stays this long after the car leaves the start
-    const LAUNCH_SHOW_MS = 5000;    // the reaction and 60 ft times stay this long after the last one
+    const LAUNCH_SHOW_MS = 15000;   // the reaction and 60 ft times stay this long after the last one
     const SAVE_WAIT_MS = 4000;      // how long to wait for the saved run after the run ends
     const PILL_RANGE = 2.0;         // seconds at the end of the main pill
     const SECTOR_PILL_RANGE = 1.0;  // seconds at the end of a sector pill
@@ -327,6 +327,7 @@ const AutocrossLive = (function () {
         shownPenalty = seconds;
         el.textContent = `PENALTY +${seconds}s`;
         el.classList.toggle('hidden', seconds <= 0);
+        showLaunch();
         el.classList.remove('flash');
         if (seconds > 0) {
             void el.offsetWidth; // restart the animation
@@ -335,25 +336,32 @@ const AutocrossLive = (function () {
     }
 
     // Reaction time (timer start to the car moving) and 60 ft time, shown for LAUNCH_SHOW_MS
+    // in the place of the penalty. A penalty shows instead.
     let shownLaunch = '';
     let launchTimer = null;
+    let launchOn = false;
     function setLaunch(reaction, sixtyFoot) {
         const el = document.getElementById('liveLaunch');
         const key = `${reaction ?? ''}|${sixtyFoot ?? ''}`;
         if (!el || key === shownLaunch) return;
         shownLaunch = key;
         clearTimeout(launchTimer);
-        if (reaction == null) {
-            el.classList.add('hidden');
-            return;
-        }
+        launchOn = reaction != null;
+        showLaunch();
+        if (!launchOn) return;
         const parts = [reaction < 0
             ? `<span class="jump">JUMP ${reaction.toFixed(3)}</span>`
             : `REACTION ${reaction.toFixed(3)}`];
         if (sixtyFoot != null) parts.push(`60 FT ${sixtyFoot.toFixed(3)}`);
         el.innerHTML = parts.join(' · ');
-        el.classList.remove('hidden');
-        launchTimer = setTimeout(() => el.classList.add('hidden'), LAUNCH_SHOW_MS);
+        launchTimer = setTimeout(() => {
+            launchOn = false;
+            showLaunch();
+        }, LAUNCH_SHOW_MS);
+    }
+
+    function showLaunch() {
+        document.getElementById('liveLaunch')?.classList.toggle('hidden', !launchOn || shownPenalty > 0);
     }
 
     // Time difference to the reference and the main pill; hidden when there is no reference
