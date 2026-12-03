@@ -43,6 +43,8 @@ The class lists of the games are in `web-server/data/games.json` (`classes` of e
 
 The top level has `runId`, `courseId`, `timestamp`, `game`, `lapTime`, `carId`, `trackId`, `cones`, `isValid`, `telemetry` and `statistics`.
 
+`dash` is optional: `name` is the dash page that was active when the run started (for example `rally`, the file `views/rally-dash.html`). `data` is the live `/telemetry` JSON of the last packet of the run. It is not the JSON at the run start, because some values grow while the car drives: when the game sends no max RPM, the max RPM comes from the limiter. The video overlay uses `data` for the values that the run samples do not hold, for example the maximum RPM for the shift lights. Runs from before this field have no `dash`.
+
 The user details are optional: `name`, `driver`, `car`, `carClass` and `notes`. The `updateRun` action sets them. An empty value removes the field.
 
 `telemetry` has one array for each channel. All arrays have the same length as `timestamps`.
@@ -99,7 +101,8 @@ Optional channels can be missing in old runs. The analyzer must accept a run wit
 13. The recorder encodes the run before it opens the file. A failed encode does not leave an empty file.
 14. The recorder accepts packets from older plugins that do not send `YawRate` and `BodySlipAngle` (8 bytes shorter). These values are then 0.
 15. The recorder gives its current driver, car and class (`/autocross/recording/driver`) to each new run. The page sends a car only when the game sends no car ID.
-16. Class (`carClass`):
+16. Dash: the web server gives the active dash to the telemetry process at start (`-dash`) and at each dash change (`/autocross/recording/dash`). During the run, the recorder keeps a copy of the live `/telemetry` JSON of each packet; the run gets the last one. The run gets both in `dash`.
+17. Class (`carClass`):
     - Forza sends `CarClass` (a number). The web server gives the `classes` list of the game to the telemetry process (`-classes`, names separated by `|`). The number is the index in this list. The class from the game replaces the class that the user set.
     - Other games send no class. The user sets the class in the "Driver / Car" dialog. The dialog shows the `classes` of the game and the recent classes of the game as one-tap buttons.
 
@@ -183,10 +186,12 @@ If the page cannot get the recorder status 10 times (2 s), it shows "Recorder of
 
 ### 5.4 Charts and scrubbing
 
+- On a wide screen (more than 1200 px), the video, map and chart columns fill the height between the header (and the tip bar) and the run list. The page does not scroll. The map redraws when its panel changes size.
 - Each chart is 160 px high. The title is on the top-left, on a transparent background.
 - Charts show a 5 s window. The cursor stays at the centre and the traces move. The window has empty space before the start and after the finish.
-- A drag on a chart moves the time. A touch flick continues with a deceleration of 0.998 per ms. A drag stops playback.
+- A sideways drag anywhere in the charts panel moves the time: on a chart, and also between the charts and on their titles and values. Off a chart, the time scale of the first chart applies. A vertical drag scrolls the chart list. A touch flick continues with a deceleration of 0.998 per ms. A drag stops playback.
 - The page decides the drag direction (time or page scroll) once, after 8 px.
+- The "Timeline" button under the map hides or shows the scrubber timeline. When the timeline is hidden, the map gets its height. The row with ▶, the time and the sector buttons stays. The page keeps this setting on the device (`timelineHidden`). A drag on a chart still moves the time.
 - The G channels use smoothing (`smooth: 0.15`).
 - Each chart holds only the data from 10 s before to 10 s after its window (`sliceToWindow`). The full data stays in `chart.fullLabels` and in the `full` array of each dataset. Use the full arrays for values at the cursor index. Without this, Chart.js reads all points on each redraw, and long runs become slow.
 - Sector lines show on the charts, with labels at the bottom.
@@ -202,11 +207,24 @@ If the page cannot get the recorder status 10 times (2 s), it shows "Recorder of
 - The time range covers all shifted runs. Playback continues until all arrows get to the finish.
 - The gap panel and Time Delta show the gap from the anchor.
 
-### 5.6 Scrolling
+### 5.6 Video
+
+- When a selected run has video, the page shows three columns: the videos at the left, the map in the middle and the charts at the right. When no selected run has video, the video column is hidden.
+- The video column has one video for each selected run that has video, in the sequence of the runs. Each video has a bar in the run color above it, with ▶, the run and the run time. The column width is set so that three 16:9 videos fill the column height (18 % to 34 % of the page width). The map gets the rest of the width. The list scrolls.
+- The "Video" button in the map controls hides or shows the video column. When the column is hidden, the map has its full width again and the videos do not move. The page keeps this setting on the device (`videoPanelHidden`). The button shows only when a selected run has video.
+- On a narrow screen (1200 px or less), the videos are one row above the map. The row scrolls.
+- `run.video.zero` is the video time at run time 0 (the timer start). `run.video.finish` is the video time at the finish. The page changes run time to video time on a straight line through these two points. Without `finish`, one second of run time is one second of video.
+- Each video shows the frame of its run time at the scrubber time. In align mode, each video uses the time of its run (`AutocrossAlign.timeInRun`). Thus all videos show the anchor position at the same moment.
+- During a seek, a video gets only the newest position. During playback, the videos play by themselves. A drift of less than 0.5 s changes the playback rate (a maximum of ±25 %). A larger drift causes a seek.
+- Before the start or after the end of the clip, a video shows its first or last frame.
+- Scrubber playback follows the real time, not a fixed step for each timer tick.
+- The server sends the video files at `/autocross-video/<courseId>/<runId>.mp4`. The files are in `AUTOCROSS_VIDEO_DIR` (default `telemetry/data/autocross-video`). Put this folder on a different drive from the run data. The server accepts range requests, so the page can seek without a download of the full file.
+
+### 5.7 Scrolling
 
 `autocross-kinetic.js` gives touch momentum scrolling to the chart list and the channel dialog. Mouse and trackpad scrolling stay native.
 
-### 5.7 App install
+### 5.8 App install
 
 All pages have a manifest and the `sw.js` service worker. On Android over plain HTTP, Chrome installs the app only when `chrome://flags/#unsafely-treat-insecure-origin-as-secure` contains the server address.
 
@@ -234,5 +252,6 @@ On the development PC, a different application uses port 8888. Then the recorder
 
 - Re-arm: if the car drives back to the start without a session reset, record the next attempt. Do not save the drive back.
 - Rally: DiRT Rally 2 and EA WRC give stage distance. Use it to align runs by distance.
-- Video sync to the timer start and stop.
+- Video: OBS recording control from the recorder, transfer of the files to the server, full-screen play with the dash overlay, export of an MP4 with the overlay, and export of runs with videos.
+- Video overlay max RPM: use `EngineMaxRpm` from `dash.data`. When it is missing, or lower than the highest RPM in the run samples, use the highest RPM in the run samples (the limiter), as the dash does live. Before playback, give the run samples to the dash one time, so that the shift points are learned as they were at the end of the run.
 - Keep new recorder work game-neutral. Each game must only need its own packet parser.

@@ -187,21 +187,23 @@ const AutocrossMap = (function() {
         // Wheel zoom
         canvas.addEventListener('wheel', handleWheel);
 
-        // Resize
-        window.addEventListener('resize', () => {
+        // Resize: also when only the panel changes size (tip bar closed, video or timeline hidden)
+        new ResizeObserver(() => {
+            const rect = canvas.getBoundingClientRect();
+            if (Math.round(rect.width) === canvas.width && Math.round(rect.height) === canvas.height) return;
             resizeCanvas();
             // The zoom limit depends on the map's shape (e.g. after rotating the tablet)
             zoom = clampZoom(zoom);
             clampOffset();
             render();
-        });
+        }).observe(canvas);
     }
 
     // Resize canvas to fit container
     function resizeCanvas() {
         const rect = canvas.getBoundingClientRect();
-        canvas.width = rect.width;
-        canvas.height = rect.height;
+        canvas.width = Math.round(rect.width);
+        canvas.height = Math.round(rect.height);
 
         // Ensure canvas is interactive for both mouse and touch
         canvas.style.touchAction = 'none';

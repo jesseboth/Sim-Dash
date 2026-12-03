@@ -2,6 +2,7 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const fsPromises = require('fs').promises;
+const autocrossVideo = require('./lib/autocross-video');
 const { spawn } = require('child_process');
 const port = process.env.PORT || 3000;
 const animate = process.env.ANIMATE || false;
@@ -62,8 +63,7 @@ const dashboardIdx = () => {
 const dashboardNext = () => {
     let idx = dashboardIdx();
     idx = (idx + 1) % dashboardList.length;
-    config.dash = dashboardList[idx];
-    return config.dash;
+    return dashboardList[idx];
 }
 
 const server = http.createServer((req, res) =>  {
@@ -102,6 +102,11 @@ const server = http.createServer((req, res) =>  {
         const games = getJsonData('data/games.json');
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(games));
+        return;
+    }
+
+    else if ((req.method === 'GET' || req.method === 'HEAD') && autocrossVideo.isVideoUrl(req.url)) {
+        autocrossVideo.serveVideo(req, res);
         return;
     }
 
@@ -307,6 +312,7 @@ function reqGame(game) {
             const args = ['-game', gameUpper, '-split', config.split, '-port', port];
             const classes = gameClasses(gameUpper);
             if (classes.length) args.push('-classes', classes.join('|'));
+            if (config.dash) args.push('-dash', config.dash);
             if (debug) args.push('-d');
             telemetry = spawn('../telemetry/fdt', args, options);
 
@@ -441,6 +447,16 @@ function reqSplit(input) {
     return retVal;
 }
 
+// The recorder saves the active dash with each run; it gets the dash at start and at each change
+function sendDashToRecorder(dash) {
+    if (telemetry == null) return;
+    fetch('http://localhost:8888/autocross/recording/dash', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dash }),
+    }).catch(() => {});
+}
+
 function reqDash(input) {
     retVal = JSON.parse(JSON.stringify(postReturn));
 
@@ -457,6 +473,7 @@ function reqDash(input) {
             if(input != config.dash){
                 config.dash = input;
                 fs.writeFileSync('data/config.json', JSON.stringify(config, null, 4));
+                sendDashToRecorder(config.dash);
             }
             retVal.success = true;
         }

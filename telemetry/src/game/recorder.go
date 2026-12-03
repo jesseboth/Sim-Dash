@@ -63,6 +63,7 @@ type Recorder struct {
 	penalties  []util.Penalty
 	progress   float32
 	cones      int
+	dashData   string // live dash JSON of the last packet in the run
 	lastPacket time.Time
 	armedAt    time.Time // when the watch first saw the recorder armed; zero while disarmed
 
@@ -160,6 +161,7 @@ func (r *Recorder) Update(f Frame) {
 	if r.runActive {
 		r.progress = f.Progress
 		r.cones = f.Cones // the plugin count stops at the finish, so its last value is the count of the run
+		r.keepDashData()
 	}
 
 	if !r.runActive {
@@ -295,6 +297,7 @@ func (r *Recorder) startRun(timer float32, now time.Time) {
 	r.stillAt = time.Time{}
 	r.cones = 0
 	r.penalties = nil
+	r.keepDashData()
 	util.SetRunPenalty(0)
 	r.progress = -1
 	r.freezeValue = timer
@@ -664,6 +667,7 @@ func (r *Recorder) prepareRunData(samples []util.TelemetrySample, lapTime float3
 		Car:       apiState.Car,
 		CarClass:  carClass,
 		IsValid:   finished,
+		Dash:      r.runDash(),
 		Telemetry: util.AutocrossTelemetry{
 			Timestamps: timestamps,
 			Brake:      brake,
@@ -692,6 +696,26 @@ func (r *Recorder) prepareRunData(samples []util.TelemetrySample, lapTime float3
 			MaxLongG: maxLongG,
 		},
 	}
+}
+
+// keepDashData keeps the live dash JSON of the run. The last packet of the run is kept, because
+// some values grow while the car drives: without a max RPM from the game, it comes from the limiter.
+func (r *Recorder) keepDashData() {
+	if data := util.GetJson(); data != "" {
+		r.dashData = data
+	}
+}
+
+// runDash gives the dash page and the live dash data of the run, or nil when neither is known
+func (r *Recorder) runDash() *util.RunDash {
+	dash := &util.RunDash{Name: util.GetDash()}
+	if r.dashData != "" && json.Valid([]byte(r.dashData)) {
+		dash.Data = json.RawMessage(r.dashData)
+	}
+	if dash.Name == "" && dash.Data == nil {
+		return nil
+	}
+	return dash
 }
 
 // updateTop10 updates the top 10 runs for a course

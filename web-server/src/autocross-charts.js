@@ -177,6 +177,7 @@ const AutocrossCharts = (() => {
         loadChannelSettings();
         buildCharts();
         initChannelsDialog();
+        initPanelScrub();
         if (window.KineticScroll) {
             KineticScroll.attach(document.getElementById('chartsContainer'));
             KineticScroll.attach(document.querySelector('.channels-modal-content'), { ignore: '.channel-handle' });
@@ -400,7 +401,18 @@ const AutocrossCharts = (() => {
                 <div class="chart-values"></div>`;
             container.appendChild(wrapper);
             charts[key] = createEmptyChart(channel, wrapper.querySelector('canvas'));
-            wrapper.querySelector('canvas').addEventListener('pointerdown', (e) => startChartScrub(e, charts[key]));
+        });
+    }
+
+    // A drag anywhere in the charts panel (also between the charts) moves the time.
+    // Off a chart, the time scale of the first chart applies; all charts show the same window.
+    function initPanelScrub() {
+        const container = document.getElementById('chartsContainer');
+        container?.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('button, a, input, select, label')) return;
+            const key = e.target.closest('.chart-wrapper')?.dataset.channel;
+            const chart = (key && charts[key]) || Object.values(charts)[0];
+            if (chart) startChartScrub(e, chart, container);
         });
     }
 
@@ -449,7 +461,8 @@ const AutocrossCharts = (() => {
         scrubGlide = requestAnimationFrame(step);
     }
 
-    function startChartScrub(e, chart) {
+    // area: the element that gets the pointer events of the drag
+    function startChartScrub(e, chart, area) {
         if (!currentRuns.length || e.button !== 0) return;
         // A tap during a glide only stops it
         stopScrubGlide();
@@ -457,7 +470,7 @@ const AutocrossCharts = (() => {
         const isTouch = e.pointerType === 'touch';
         // Touch is captured only once a sideways drag starts, so a vertical swipe scrolls the list
         if (!isTouch) {
-            canvas.setPointerCapture(e.pointerId);
+            area.setPointerCapture(e.pointerId);
             e.preventDefault();
             window.AutocrossScrubber?.pause();
         }
@@ -480,7 +493,7 @@ const AutocrossCharts = (() => {
                 decided = true;
                 started = Math.abs(dx) > Math.abs(ev.clientY - startY);
                 if (started) {
-                    canvas.setPointerCapture(ev.pointerId);
+                    area.setPointerCapture(ev.pointerId);
                     window.AutocrossScrubber?.pause();
                 }
             }
@@ -491,9 +504,9 @@ const AutocrossCharts = (() => {
         };
         const onEnd = (ev) => {
             if (ev.pointerId !== e.pointerId) return;
-            canvas.removeEventListener('pointermove', onMove);
-            canvas.removeEventListener('pointerup', onEnd);
-            canvas.removeEventListener('pointercancel', onEnd);
+            area.removeEventListener('pointermove', onMove);
+            area.removeEventListener('pointerup', onEnd);
+            area.removeEventListener('pointercancel', onEnd);
 
             const last = samples[samples.length - 1];
             if (!isTouch || !started || ev.type !== 'pointerup' || samples.length < 2 || !window.AutocrossScrubber) return;
@@ -505,9 +518,9 @@ const AutocrossCharts = (() => {
                 requestAnimationFrame(() => startScrubGlide(velocity));
             }
         };
-        canvas.addEventListener('pointermove', onMove);
-        canvas.addEventListener('pointerup', onEnd);
-        canvas.addEventListener('pointercancel', onEnd);
+        area.addEventListener('pointermove', onMove);
+        area.addEventListener('pointerup', onEnd);
+        area.addEventListener('pointercancel', onEnd);
     }
 
     function createEmptyChart(channel, canvas) {

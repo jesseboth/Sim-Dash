@@ -41,6 +41,7 @@ const AutocrossScrubber = (function() {
 
         playPauseBtn = document.getElementById('playPauseBtn');
         timeDisplay = document.getElementById('timeDisplay');
+        setupTimelineToggle();
 
         // Setup canvas size
         resizeCanvas();
@@ -79,9 +80,29 @@ const AutocrossScrubber = (function() {
         });
     }
 
+    // The user can hide the timeline; the map then gets its height. The controls row stays.
+    function setupTimelineToggle() {
+        const btn = document.getElementById('timelineToggleBtn');
+        if (!btn) return;
+        const apply = (hidden) => {
+            scrubberSection.classList.toggle('timeline-hidden', hidden);
+            btn.classList.toggle('active', !hidden);
+            btn.title = hidden ? 'Show the timeline' : 'Hide the timeline';
+        };
+        apply(localStorage.getItem('timelineHidden') === 'true');
+        btn.addEventListener('click', () => {
+            const hidden = !scrubberSection.classList.contains('timeline-hidden');
+            localStorage.setItem('timelineHidden', String(hidden));
+            apply(hidden);
+            // The map gets a new height
+            window.dispatchEvent(new Event('resize'));
+        });
+    }
+
     // Resize canvas
     function resizeCanvas() {
         const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0) return; // timeline hidden
         canvas.width = rect.width;
         canvas.height = rect.height;
 
@@ -224,6 +245,10 @@ const AutocrossScrubber = (function() {
         if (window.AutocrossMap) {
             window.AutocrossMap.seekTo(currentTime);
         }
+
+        if (window.AutocrossVideo) {
+            window.AutocrossVideo.seekTo(currentTime, isPlaying);
+        }
     }
 
     // Toggle playback
@@ -247,8 +272,12 @@ const AutocrossScrubber = (function() {
             currentTime = minTime;
         }
 
+        // Playback follows the real elapsed time, so videos play at their own speed
+        let lastTick = performance.now();
         playbackInterval = setInterval(() => {
-            currentTime += 0.05; // 50ms steps
+            const now = performance.now();
+            currentTime += (now - lastTick) / 1000;
+            lastTick = now;
 
             if (currentTime >= maxTime) {
                 currentTime = maxTime;
@@ -267,6 +296,8 @@ const AutocrossScrubber = (function() {
             clearInterval(playbackInterval);
             playbackInterval = null;
         }
+
+        if (window.AutocrossVideo) window.AutocrossVideo.seekTo(currentTime, false);
 
         updatePlayPauseButton();
     }
@@ -391,6 +422,7 @@ const AutocrossScrubber = (function() {
         const rect = canvas.getBoundingClientRect();
         const width = rect.width;
         const height = rect.height;
+        if (width === 0) return; // timeline hidden
 
         // Clear canvas
         ctx.fillStyle = '#1a1a1a';

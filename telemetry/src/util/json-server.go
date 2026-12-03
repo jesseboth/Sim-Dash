@@ -58,6 +58,16 @@ func GetOutboundIP() net.IP {
     return localAddr.IP
 }
 
+// GetJson gives the last telemetry JSON, or "" when it is stale
+func GetJson() string {
+    mu.Lock()
+    defer mu.Unlock()
+    if time.Since(lastUpdated) > staleTime {
+        return ""
+    }
+    return jsonData
+}
+
 // SetJson updates the telemetry JSON and timestamps it
 func SetJson(str string) {
     mu.Lock()

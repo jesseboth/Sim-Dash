@@ -1,5 +1,7 @@
 package util
 
+import "encoding/json"
+
 // Telemetry struct represents a piece of telemetry as defined in the Forza data format (see the .dat files)
 type Telemetry struct {
     Position    int
@@ -53,8 +55,16 @@ type AutocrossRun struct {
     Car        string              `json:"car,omitempty"`
     CarClass   string              `json:"carClass,omitempty"`
     IsValid    bool                `json:"isValid"`
+    Dash       *RunDash            `json:"dash,omitempty"`
     Telemetry  AutocrossTelemetry  `json:"telemetry"`
     Statistics AutocrossStatistics `json:"statistics"`
+}
+
+// RunDash is the dash page that was active for a run, and the live dash data at the run start.
+// The data is the /telemetry JSON of the game, for values that the run samples do not hold.
+type RunDash struct {
+    Name string          `json:"name,omitempty"`
+    Data json.RawMessage `json:"data,omitempty"`
 }
 
 // Penalty is time that the game added to the run timer in one step

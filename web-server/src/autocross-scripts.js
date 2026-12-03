@@ -1185,6 +1185,7 @@ function pushToVisualizations(runs, { keepTime }) {
     shownRuns = runs;
     if (window.AutocrossCharts) window.AutocrossCharts.compareRuns(runs, { keepTime });
     if (window.AutocrossMap) window.AutocrossMap.compareRuns(runs, { keepView: keepTime });
+    if (window.AutocrossVideo) window.AutocrossVideo.setRuns(runs);
     if (window.AutocrossScrubber) window.AutocrossScrubber.setRuns(runs, { keepTime });
 }
 
@@ -1583,6 +1584,10 @@ function clearVisualization() {
 
     if (window.AutocrossScrubber) {
         window.AutocrossScrubber.clear();
+    }
+
+    if (window.AutocrossVideo) {
+        window.AutocrossVideo.clear();
     }
 }
 

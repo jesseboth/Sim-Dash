@@ -49,7 +49,12 @@
 
     <!-- Main Content -->
     <div class="main-container">
-        <!-- Left Panel: Map and Video -->
+        <!-- Video Panel: one video for each selected run with video -->
+        <section id="videoPanel" class="video-panel hidden">
+            <div id="videoList" class="video-list"></div>
+        </section>
+
+        <!-- Left Panel: Map and Scrubber -->
         <section class="left-panel">
             <!-- Track Map -->
             <div class="track-map-section">
@@ -62,6 +67,7 @@
                         <button id="zoomInBtn" class="btn-icon" title="Zoom In">+</button>
                         <button id="fitBtn" class="btn-icon" title="Fit to View">⊡</button>
                         <button id="alignResetBtn" class="btn btn-secondary btn-sm align-reset hidden" title="Back to time mode"></button>
+                        <button id="videoToggleBtn" class="btn btn-secondary btn-sm video-toggle hidden" title="Hide the videos">Video</button>
                         <label class="toggle-label" style="margin-left: 8px; font-size: 0.85rem; display: flex; align-items: center; gap: 4px; cursor: pointer;">
                             <input type="checkbox" id="mostRecentOnTopToggle" checked style="cursor: pointer;">
                             <span>Keep latest run</span>
@@ -76,6 +82,7 @@
             <div class="scrubber-section">
                 <canvas id="scrubberCanvas" class="scrubber-canvas"></canvas>
                 <div class="scrubber-controls">
+                    <button id="timelineToggleBtn" class="btn btn-secondary btn-sm timeline-toggle active" title="Hide the timeline">Timeline</button>
                     <button id="playPauseBtn" class="btn-icon">▶</button>
                     <span id="timeDisplay" class="time-display">00:00.000</span>
                     <div id="sectorsList" class="sectors-list" style="display:none"></div>
@@ -425,6 +432,7 @@
     <script src="/src/autocross-charts.js"></script>
     <script src="/src/autocross-map.js"></script>
     <script src="/src/autocross-scrubber.js"></script>
+    <script src="/src/autocross-video.js"></script>
     <script src="/src/autocross-sectors.js"></script>
     <script src="/src/autocross-courses.js"></script>
     <script src="/src/autocross-live.js"></script>

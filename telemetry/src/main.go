@@ -20,13 +20,16 @@ func main() {
     var splitTypeSTR string
     var portSTR string
     var classesSTR string
+    var dashSTR string
 
     flag.StringVar(&gameSTR, "game", "FM", "Specify an abbreviated game ie: FM, FH5")
     flag.StringVar(&splitTypeSTR, "split", "car", "car(overall)/class(overall)/session based splits")
     flag.StringVar(&portSTR, "port", "9999", "UDP port number to listen on")
     flag.StringVar(&classesSTR, "classes", "", "Class names of the game separated by |, in the order of the class number in the packet")
+    flag.StringVar(&dashSTR, "dash", "", "Name of the active dash page, saved with each run")
     debugModePTR := flag.Bool("d", false, "Enables extra debug information if set")
     flag.Parse()
+    util.SetDash(dashSTR)
 
     service := hostname + ":" + portSTR // Combined hostname+port
     if classesSTR != "" {

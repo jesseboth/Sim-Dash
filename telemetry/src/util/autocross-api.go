@@ -93,6 +93,7 @@ func SetupAutocrossRoutes() {
 	http.HandleFunc("/autocross/recording/stop", handleStopRecording)
 	http.HandleFunc("/autocross/recording/status", handleRecordingStatus)
 	http.HandleFunc("/autocross/recording/driver", handleSetDriver)
+	http.HandleFunc("/autocross/recording/dash", handleSetDash)
 	log.Println("Autocross API routes registered")
 }
 
@@ -223,6 +224,57 @@ func handleSetDriver(w http.ResponseWriter, r *http.Request) {
 	saveArmedState()
 	recordingMutex.Unlock()
 
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+	})
+}
+
+var (
+	dashMutex sync.Mutex
+	dashName  string
+)
+
+// SetDash sets the name of the active dash page, which the recorder gives to new runs
+func SetDash(name string) {
+	dashMutex.Lock()
+	dashName = name
+	dashMutex.Unlock()
+}
+
+// GetDash gives the name of the active dash page
+func GetDash() string {
+	dashMutex.Lock()
+	defer dashMutex.Unlock()
+	return dashName
+}
+
+// handleSetDash sets the active dash page; the web server sends it when the user changes the dash
+func handleSetDash(w http.ResponseWriter, r *http.Request) {
+	enableCors(&w)
+
+	if r.Method == "OPTIONS" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	if r.Method != "POST" {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		Dash string `json:"dash"`
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"error":   "Invalid request body",
+		})
+		return
+	}
+
+	SetDash(req.Dash)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 	})
