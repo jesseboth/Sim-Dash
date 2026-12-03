@@ -4,10 +4,11 @@ WORKDIR /usr/src/app
 COPY . .
 
 
-# Install required packages for Go
+# wget: the Go download. ffmpeg and Chromium: the MP4 export of run videos with the dash overlay
 RUN apt-get update && \
-    apt-get install -y wget && \
+    apt-get install -y --no-install-recommends wget ffmpeg chromium fonts-dejavu-core && \
     rm -rf /var/lib/apt/lists/*
+ENV CHROME_PATH=/usr/bin/chromium
 
 # Download and install Go
 RUN wget -O go.tgz https://golang.org/dl/go1.18.1.linux-amd64.tar.gz && \

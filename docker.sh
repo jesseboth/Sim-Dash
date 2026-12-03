@@ -9,6 +9,12 @@ SCRIPT_DIR=$(realpath $(dirname "$0"))
 VOLUMES="-v ${SCRIPT_DIR}/web-server/data:/usr/src/app/web-server/data \
          -v ${SCRIPT_DIR}/telemetry/data:/usr/src/app/telemetry/data"
 
+# Video drives, in order of use: the first is the primary drive, the others are fallbacks.
+# New videos go to the first drive that is mounted and has free space. Videos are read from all drives.
+# Example: VIDEO_DIRS=("/mnt/video" "/mnt/video2/simdash")
+# Empty: videos go to telemetry/data/autocross-video (the main drive).
+VIDEO_DIRS=()
+
 git update-index --assume-unchanged web-server/data/scale.json
 git update-index --assume-unchanged web-server/data/config.json
 
@@ -131,6 +137,40 @@ fi
 PORT=${PORT:-3000}
 ENVS="$ENVS -e PORT=$PORT"
 PORTS="-p 8888:8888 -p $PORT:$PORT -p 9999:9999"
+
+# Video drives: each folder that exists gets mounted at /video/<n> in the container. A folder on the
+# drive of / is a mount folder without its drive, unless it has the file .simdash-video: the server
+# then does not write to it. A drive that is mounted gets that file.
+VIDEO_MARKER=".simdash-video"
+VIDEO_ENV=""
+function check_video_dirs() {
+    local n=0 dir state
+    for dir in "${VIDEO_DIRS[@]}"; do
+        n=$((n + 1))
+        state="ready"
+        if [ ! -d "$dir" ]; then
+            printf "  \033[0;31mVideo drive %s: %s does not exist: not used\033[0m\n" "$n" "$dir"
+            continue
+        fi
+        if [ ! -e "$dir/$VIDEO_MARKER" ]; then
+            if [ "$(findmnt -n -o TARGET -T "$dir")" == "/" ]; then
+                state="not mounted (on the drive of /). Mount it, then restart"
+            elif ! touch "$dir/$VIDEO_MARKER" 2>/dev/null; then
+                state="cannot write"
+            fi
+        fi
+        printf "  Video drive %s: %s: %s\n" "$n" "$dir" "$state"
+        VOLUMES="$VOLUMES -v \"$dir\":/video/$n"
+        VIDEO_ENV="${VIDEO_ENV:+$VIDEO_ENV:}/video/$n"
+    done
+    if [ -n "$VIDEO_ENV" ]; then
+        ENVS="$ENVS -e AUTOCROSS_VIDEO_DIRS=$VIDEO_ENV"
+    fi
+}
+if [ $BUILD == TRUE ] && [ ${#VIDEO_DIRS[@]} -gt 0 ]; then
+    print "Video drives\n"
+    check_video_dirs
+fi
 
 if [ $STOP == TRUE ]; then
   if docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINERNAME}$"; then

@@ -1,4 +1,4 @@
-module jesseboth/acr-relay
+module jesseboth/simdash-relay
 
 go 1.21
 

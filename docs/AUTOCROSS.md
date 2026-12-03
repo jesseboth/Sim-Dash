@@ -9,6 +9,7 @@ The analyzer is modelled on SoloStorm. The user operates it on an Android tablet
 | Part | Location | Function |
 |---|---|---|
 | AC plugin | `ac-plugin/SimDashUDP/SimDashUDP.py` | Sends one UDP packet per send interval from Assetto Corsa (default 40 Hz). |
+| SimDashRelay | `relay/` | Helper program on the gaming PC. It finds the server (UDP broadcast to port 9998) and gets its settings from `POST /relay/heartbeat`. Jobs: AC Rally shared memory to the AC packet over UDP. |
 | Recorder | `telemetry/src/game/recorder.go` | Finds the start and the finish of a run. Saves the run as JSON. The same recorder is used for all games. |
 | Game parsers | `telemetry/src/game/assetto.go`, `dirt.go`, `forza.go`, `default.go` | Each parser changes its packet into a `Frame` (timer, last lap, stage progress, IDs, sample) for the recorder. |
 | Recorder API | `telemetry/src/util/autocross-api.go` | Port 8888: `/autocross/recording/start`, `/stop`, `/status`, `/driver`. |
@@ -54,8 +55,9 @@ The user details are optional: `name`, `driver`, `car`, `carClass` and `notes`. 
 | `timestamps` | s | Negative during the launch. |
 | `speed` | mph | `Speed` (m/s) from the packet × 2.23694, for all games. |
 | `accel`, `brake`, `clutch` | 0-1 | |
+| `handbrake` | 0-1 | Only for the games that send it: Forza (`HandBrake` ÷ 255) and EA WRC (`Handbrake`). DiRT Rally 2.0 and AC do not send it, and their runs have no `handbrake`. |
 | `steer` | | |
-| `accelX`, `accelY` | g | Lateral and longitudinal. DiRT: `GForceLat`, `GForceLon`. Forza: `AccelerationX`, `AccelerationZ` ÷ 9.81. EA WRC: the world acceleration on the car left and forward directions ÷ 9.81. The sign for each game is not verified. |
+| `accelX`, `accelY` | g | Lateral and longitudinal. DiRT: `GForceLat`, `GForceLon`. Forza: `AccelerationX`, `AccelerationZ` ÷ 9.81. EA WRC: the world acceleration on the car left and forward directions ÷ 9.81. In DiRT Rally 2.0 and AC runs, `accelX` is positive in a right turn and `accelY` is negative when braking (acceleration, not the force that the driver feels). The sign is not verified for Forza and EA WRC. |
 | `posX`, `posY`, `posZ` | m | `posX`/`posY` are the map plane. `posZ` is height. |
 | `rpm`, `gear` | | |
 | `yawRate` | °/s | |
@@ -142,7 +144,8 @@ If the page cannot get the recorder status 10 times (2 s), it shows "Recorder of
 
 - Course list: the courses are in groups by game (`game` of the course), with the dash game names. The game with the newest run is first. In a group, the course with the newest run is first. Courses without a game are in "Other". Archived courses are in "Archived", at the end. The course picker shows one row for each game, with the number of courses. A tap on a game shows or hides its courses. When the picker opens, only the game of the selected course is open. The hidden `courseSelector` select holds the list and the selection.
 - Run details (✏️ on the run card): name, driver, class, car and notes, in this order. The driver and class lists are the same as in the Driver, Class & Car dialog (with "+ New driver…", the ⋮ menu and "Other…"). The class list uses the game of the run. The tap-outside area does not close this dialog, so that typed notes stay.
-- "Delete" at the top right of the run details deletes that run, after a confirmation. It is away from "Save", so that the user does not touch it by mistake.
+- "Delete" at the top right of the run details deletes that run and its video, after a confirmation. It is away from "Save", so that the user does not touch it by mistake.
+- "Delete video" (next to "Delete", only for a run with video) deletes the video files of the run and the `video` field, after a confirmation. The run data stays.
 - The car of a run is its `car` field. If the run has no `car` field, the car is the name of its game car ID (`car-names.json`), else "Car <ID>".
 - In the run details, "Use for all runs with game car ID" saves the car name for the ID and removes the `car` field from the run. If the user clears this box, the car name is only for this run.
 - The "Driver / Car" button sets the driver, the class and the car for new runs. The button shows the driver and the class.
@@ -211,14 +214,51 @@ If the page cannot get the recorder status 10 times (2 s), it shows "Recorder of
 
 - When a selected run has video, the page shows three columns: the videos at the left, the map in the middle and the charts at the right. When no selected run has video, the video column is hidden.
 - The video column has one video for each selected run that has video, in the sequence of the runs. Each video has a bar in the run color above it, with ▶, the run and the run time. The column width is set so that three 16:9 videos fill the column height (18 % to 34 % of the page width). The map gets the rest of the width. The list scrolls.
-- The "Video" button in the map controls hides or shows the video column. When the column is hidden, the map has its full width again and the videos do not move. The page keeps this setting on the device (`videoPanelHidden`). The button shows only when a selected run has video.
+- The "Video" button at the right of the "Timeline" button, under the scrubber, hides or shows the video column. When the column is hidden, the map has its full width again and the videos do not move. The page keeps this setting on the device (`videoPanelHidden`). The button shows only when a selected run has video.
 - On a narrow screen (1200 px or less), the videos are one row above the map. The row scrolls.
 - `run.video.zero` is the video time at run time 0 (the timer start). `run.video.finish` is the video time at the finish. The page changes run time to video time on a straight line through these two points. Without `finish`, one second of run time is one second of video.
 - Each video shows the frame of its run time at the scrubber time. In align mode, each video uses the time of its run (`AutocrossAlign.timeInRun`). Thus all videos show the anchor position at the same moment.
 - During a seek, a video gets only the newest position. During playback, the videos play by themselves. A drift of less than 0.5 s changes the playback rate (a maximum of ±25 %). A larger drift causes a seek.
 - Before the start or after the end of the clip, a video shows its first or last frame.
 - Scrubber playback follows the real time, not a fixed step for each timer tick.
-- The server sends the video files at `/autocross-video/<courseId>/<runId>.mp4`. The files are in `AUTOCROSS_VIDEO_DIR` (default `telemetry/data/autocross-video`). Put this folder on a different drive from the run data. The server accepts range requests, so the page can seek without a download of the full file.
+- The "🎥 Video" button in the title bar, next to "Live", sets video recording on or off for new runs. The setting is on the server (`video-settings.json` in the autocross data folder, field `record`), the same on all devices. The default is on. The recorder reads the setting when a run starts, thus a change during a run applies to the next run. When OBS is not set up (no `obsHost`), the button is grey, and a tap opens the video settings. The page does not get the OBS password.
+- ⚙ next to "🎥 Video" opens the video settings:
+  - OBS address, port and password (`video-settings.json`). The page gets only whether a password is set. An empty password field keeps the saved password. "Test" connects to obs-websocket v5 from the server and shows the OBS version and the recording folder, or the error.
+  - SimDashRelay connection: PC name, address, version and last heartbeat. A relay without a heartbeat for 30 s is "Not connected". The status updates every 3 s while the dialog is open. The relay jobs that are not for video (AC Rally) do not show here.
+  - Each video folder: primary or fallback, and its free space or its problem (not found, drive not mounted, cannot write, full).
+- The heartbeat answer holds the relay settings of `relay-settings.json` (AC Rally on or off and packets per second; the defaults when the file does not exist). A key set in `SimDashRelay.ini` wins over these settings.
+- The server answers `SIMDASH-DISCOVER 1` on UDP port 9998 (`SIMDASH_DISCOVERY_PORT`) with `SIMDASH-HERE 1 <web port> <server name>`. The container uses host networking, so it gets the broadcasts.
+- Video player (`src/autocross-player.js`): ▶ in the bar of a video opens the run video in a window over the page, with the overlay. Normal review and scrubbing have no overlay.
+  - The player starts at the scrubber time of the run. When the scrubber is at the start or at the end of the run, the player starts 3 s before the timer start. Play after the end of the video, or more than 3 s after the finish, starts again 3 s before the timer start. It uses `<runId>-hd.mp4`, or the review copy when there is no HD copy.
+  - × , Esc, a tap outside the window and the Back button (Android) close the player. The player adds one history entry when it opens, so Back closes it and the page stays.
+  - The video clock drives the overlay. Run time = (video time − `zero`) × run time at the finish / (`finish` − `zero`).
+  - Dash: the dash page of `run.dash.name`, in an iframe, 40 % of the picture width, bottom centre, on a black panel at 80 % opacity. The page gets a fetch that the player answers: `/telemetry` gives `run.dash.data` with the run sample at the run time (speed, pedals, RPM, gear, clutch, steering, run time; distances count back from the values of `dash.data`). `EngineMaxRpm` is the larger of `dash.data` and the peak RPM of the run. Pedals are 0 to 255 when `dash.data` holds Forza values. `/config` gives the dash of the run, no reload and the default place. The shift light bar of the page does not show. The clock of the dash (the time of day) does not show: the SVG dashes mark it with the class `dash-clock`, and the player gives the dash an empty `getCurrentTime`.
+  - Before playback, the dash gets up to 1500 samples of the run one time (in each step, the sample with the highest RPM), so the shift points are learned as at the end of the run.
+  - The drawn part of the dash fills the panel: `data-content` of the dash, made larger to hold each element that shows.
+  - G-meter in the bottom right corner (7 % of the picture width), on its own panel at 80 % opacity, apart from the dash. It shows the force that the driver feels: braking moves the dot up, a right turn moves it to the left. The player finds the sign of each axis from the run: the lateral sign from `accelX` in the turns of the path, the longitudinal sign from `accelY` when braking. It has three rings, a trail of the last second, and the total g. The outer ring is the 99th percentile of the total g of the run, up to the next 0.5 g (minimum 1.5 g). A point outside the outer ring shows on the ring. The dot is red when braking, green on the throttle, else white.
+  - Steering and pedals at the left of the g-meter, on their own panel at 80 % opacity with the same height:
+    - Steering wheel (S), when the run has steer values. Full input turns the wheel 450°, as on a 900° wheel. The orange mark is the top of the wheel. Under the wheel: L or R and the input in percent. The games do not use the same steer sign. The player compares the steer with the turns of the path of the run and finds the sign for each run.
+    - One bar for each input that the run has (clutch C blue, brake B red, throttle T green, handbrake H orange), 0 to 100 %, with the value under the bar.
+  - Mini map at the top right: the full course, or 250 m around the car on a long course. The driven part is in the run color.
+  - A run without `dash` shows the g-meter and the map only.
+- MP4 export (`lib/video-export.js`): the ⤓ button of the player opens the export panel: Dash, Map, Steering and pedals, and G-meter check boxes, and the seconds before the start and after the finish (default 3, maximum 30). "Make MP4" starts a job on the server; the page asks for its state every second and downloads the file when it is done (`<course>-<class>-<YYYYMMDD>-<HHMMSS>.mp4`, with the car name when the run has no class, and the local date and time of the run). The job continues when the player closes.
+  - The server opens `views/autocross-render.html` in a headless Chromium (`CHROME_PATH`), 1280 × 720, with a see-through background. The page draws the same overlay as the player (`AutocrossPlayer.prepareRender`, `renderFrame`), with every run sample (`getRun` with `full`). The map line is the default blue.
+  - For each video frame, the server calls `AutocrossRender.frame(videoTime)` and takes a PNG screenshot. ffmpeg puts the PNGs over the video (the HD copy, else the review copy), from `zero` − before to `finish` + after, at the frame rate of the video (maximum 60), H.264 CRF 21, AAC sound when the video has sound.
+  - The file is `<runId>-export.mp4` next to the video, with `<runId>-export.mp4.json`. The JSON file holds the settings, the time of the video file, a hash of the run file and a hash of the overlay code (`autocross-player.js`, `autocross-render.js`). The same settings again give the same file at once. A change to the video, the run or the overlay code makes the export out of date: the next export makes a new file. "Delete video" and "Delete" remove it.
+  - When the run has an export that is not out of date, the export panel shows its settings, "Download MP4" and "Make again". The check boxes and the seconds start with the settings of that export. "Make again" makes a new file that replaces the earlier file.
+  - A video card shows a download button (⤓) at the right of its header when the run has an export that is not out of date (`getVideoExports`). The button downloads the file with the name of the player export.
+  - When ffmpeg, ffprobe or Chromium is not on the server, the export stops with the message "<program> is not installed on the Sim-Dash server". `FFMPEG_PATH`, `FFPROBE_PATH` and `CHROME_PATH` set other paths.
+  - One export runs at a time; the others wait. A 17.6 s clip takes approximately 13 s on the development PC.
+  - The Docker image has ffmpeg and Chromium for this (approximately 900 MB more).
+- Play and pause buttons use SVG icons (`src/autocross-icons.js`). Text characters show as color emoji on Android.
+- The server sends the video files at `/autocross-video/<courseId>/<runId>.mp4` (`<runId>-hd.mp4` for the player copy). The server accepts range requests, so the page can seek without a download of the full file.
+- Video drives: `VIDEO_DIRS` in `docker.sh` is the list of video folders on the host. The first is the primary drive; the others are fallbacks. `docker.sh` mounts each folder that exists at `/video/<n>` and sets `AUTOCROSS_VIDEO_DIRS` (a `:` list). Without a list, the folder is `telemetry/data/autocross-video`.
+  - A folder from the list gets new videos only when it has the file `.simdash-video`. A drive that is not mounted leaves an empty mount folder on the main drive without this file, so no video goes to the main drive by mistake. `docker.sh` writes the file in each folder that is not on the drive of `/`. To use a folder on the main drive, make the file yourself.
+  - New videos go to the first folder that has the file, can be written and has 2 GB or more free.
+  - The server looks for a video in all folders, in the list sequence. The file name and the course folder link a video to its run: `<folder>/<courseId>/<runId>.mp4`. A video moved to another folder of the list, with the same course folder and name, stays linked. The sync points are in the run, not in the video file.
+  - A missing video: the video card shows "Video not found". When a folder of the list is not available, the server sends `X-Video-Missing: drive-offline` and the card shows "Video drive not mounted". The run data, map and charts do not change.
+  - "Delete video" and "Delete" remove the video files of the run from all folders.
+  - A drive mounted after the container starts is not in the container. Mount it (for example in `/etc/fstab` with `nofail`), then restart the container.
 
 ### 5.7 Scrolling
 
@@ -252,6 +292,5 @@ On the development PC, a different application uses port 8888. Then the recorder
 
 - Re-arm: if the car drives back to the start without a session reset, record the next attempt. Do not save the drive back.
 - Rally: DiRT Rally 2 and EA WRC give stage distance. Use it to align runs by distance.
-- Video: OBS recording control from the recorder, transfer of the files to the server, full-screen play with the dash overlay, export of an MP4 with the overlay, and export of runs with videos.
-- Video overlay max RPM: use `EngineMaxRpm` from `dash.data`. When it is missing, or lower than the highest RPM in the run samples, use the highest RPM in the run samples (the limiter), as the dash does live. Before playback, give the run samples to the dash one time, so that the shift points are learned as they were at the end of the run.
+- Video: OBS recording control from the recorder, and transfer of the files to the server through SimDashRelay.
 - Keep new recorder work game-neutral. Each game must only need its own packet parser.

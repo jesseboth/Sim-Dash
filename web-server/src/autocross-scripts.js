@@ -173,6 +173,7 @@ function setupEventListeners() {
 
     // Delete run button
     deleteRunBtn.addEventListener('click', handleDeleteRun);
+    document.getElementById('deleteRunVideoBtn').addEventListener('click', handleDeleteRunVideo);
 
     // Export button
     const exportBtn = document.getElementById('exportBtn');
@@ -1264,6 +1265,37 @@ async function handleDeleteRun() {
     }
 }
 
+// Delete the video of the run open in the run details dialog. The telemetry stays.
+async function handleDeleteRunVideo() {
+    const run = detailsRun;
+    if (!run || !currentCourse) return;
+
+    const confirmed = await confirmDialog({
+        title: 'Delete video',
+        message: `The video of Run ${runNumbers.get(run.runId)} will be deleted. The run data stays. This cannot be undone.`,
+        confirmLabel: 'Delete video',
+        danger: true
+    });
+    if (!confirmed) return;
+
+    try {
+        showLoading();
+        await apiRequest('deleteRunVideo', { courseId: currentCourse, runId: run.runId });
+
+        closeRunDetails();
+        delete loadedRuns[run.runId];
+        await refreshRuns({ deselectOldMostRecent: false });
+        lastLoadedSignature = '';
+        await loadSelectedRuns();
+
+        showToast('Video deleted', 'success');
+    } catch (error) {
+        console.error('Failed to delete video:', error);
+    } finally {
+        hideLoading();
+    }
+}
+
 // Handle Clear Selections
 async function handleClearSelections() {
     selectedRuns = [];
@@ -1447,6 +1479,7 @@ async function showRunDetails(run) {
     const mapped = run.carId ? carNames[run.carId] : '';
 
     document.getElementById('runDetailsTitle').textContent = `Run ${runNumbers.get(run.runId)} Details`;
+    document.getElementById('deleteRunVideoBtn').classList.toggle('hidden', !run.video);
     document.getElementById('runName').value = run.name || '';
     document.getElementById('runCar').value = run.car || mapped || '';
     document.getElementById('runNotes').value = run.notes || '';

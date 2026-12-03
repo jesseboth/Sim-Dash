@@ -136,13 +136,6 @@ const AutocrossMap = (function() {
 
     // Setup event listeners
     function setupEventListeners() {
-        // Play button
-        document.getElementById('mapPlayBtn')?.addEventListener('click', () => {
-            if (window.AutocrossScrubber) {
-                window.AutocrossScrubber.togglePlayback();
-            }
-        });
-
         // Zoom controls
         document.getElementById('zoomInBtn')?.addEventListener('click', () => {
             setZoom(zoom * 1.2);

@@ -147,7 +147,7 @@ function buildText(svg) {
     rally.stageValue = el("text", { x: 820, y: 655, class: "value", "font-size": 44 }, svg, "- mi");
     el("rect", { x: SWOOSH.x0, y: 706, width: SWOOSH.x1 - SWOOSH.x0, height: 8, rx: 4, fill: "#1c1d21" }, svg);
 
-    rally.clock = el("text", { x: SWOOSH.x0, y: 745, class: "value", "font-size": 42 }, svg, "");
+    rally.clock = el("text", { x: SWOOSH.x0, y: 745, class: "value dash-clock", "font-size": 42 }, svg, "");
     el("text", { x: 320, y: 745, class: "label", "font-size": 20 }, svg, "FUEL");
     rally.fuelSegs = [];
     for (let i = 0; i < FUEL_SEGMENTS; i++) {

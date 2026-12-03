@@ -1,5 +1,9 @@
 const storage = require('./autocross-storage');
 const mappings = require('./autocross-mappings');
+const video = require('./autocross-video');
+const relay = require('./relay');
+const obs = require('./obs');
+const videoExport = require('./video-export');
 
 /**
  * Handle autocross API requests
@@ -35,6 +39,59 @@ async function handleRequest(data) {
 
             case 'deleteRun':
                 return handleDeleteRun(data);
+
+            case 'deleteRunVideo':
+                if (!data.courseId || !data.runId) {
+                    return { success: false, error: 'courseId and runId are required' };
+                }
+                return storage.removeRunVideo(data.courseId, data.runId)
+                    ? { success: true }
+                    : { success: false, error: 'Failed to delete video or run not found' };
+
+            case 'getVideoStatus':
+                return { success: true, data: video.getStatus() };
+
+            case 'setVideoRecord':
+                return { success: true, data: video.setRecord(data.record) };
+
+            case 'startVideoExport':
+                if (!data.courseId || !data.runId) return { success: false, error: 'courseId and runId are required' };
+                return { success: true, data: videoExport.startExport(data, Number(process.env.PORT) || 3000) };
+
+            case 'getVideoExports': {
+                const exports = {};
+                for (const runId of data.runIds || []) {
+                    const found = videoExport.currentExport(data.courseId, runId);
+                    if (found) exports[runId] = found;
+                }
+                return { success: true, data: exports };
+            }
+
+            case 'videoExportStatus': {
+                const job = videoExport.getExport(data.jobId);
+                return job ? { success: true, data: job } : { success: false, error: 'Export not found' };
+            }
+
+            case 'cancelVideoExport':
+                videoExport.cancelExport(data.jobId);
+                return { success: true };
+
+            case 'getVideoSettings':
+                return { success: true, data: videoSettingsData() };
+
+            case 'saveVideoSettings':
+                video.saveObsSettings(data.obs || {});
+                return { success: true, data: videoSettingsData() };
+
+            case 'testObs': {
+                const conn = video.obsConnection(data.obs);
+                if (!conn.host) return { success: false, error: 'Type the OBS address' };
+                try {
+                    return { success: true, data: await obs.testConnection(conn) };
+                } catch (err) {
+                    return { success: true, data: { error: err.message } };
+                }
+            }
 
             case 'getTop10':
                 return handleGetTop10(data);
@@ -124,6 +181,17 @@ function checkIds(data) {
         return 'Invalid runData.runId';
     }
     return null;
+}
+
+// Everything the video settings dialog shows
+function videoSettingsData() {
+    return {
+        obs: video.getObsSettings(),
+        record: video.getStatus(),
+        relay: relay.loadSettings(),
+        relayStatus: relay.getStatus(),
+        storage: video.getStorage(),
+    };
 }
 
 /**
@@ -273,7 +341,8 @@ function handleGetRun(data) {
         };
     }
 
-    const run = storage.getRunForDisplay(courseId, runId);
+    // full: every sample (the MP4 export); else the display sample rate
+    const run = data.full ? storage.getRun(courseId, runId) : storage.getRunForDisplay(courseId, runId);
 
     if (!run) {
         return {

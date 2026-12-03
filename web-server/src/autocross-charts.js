@@ -44,6 +44,7 @@ const AutocrossCharts = (() => {
         { key: 'brake', group: 'Driver', label: 'Brake', unit: '%', path: 'brake', scale: 100, axis: { min: -10, max: 100 }, decimals: 0, stat: 'avg' },
         { key: 'steer', group: 'Driver', label: 'Steering', unit: '', path: 'steer', axis: 'symmetric', decimals: 2, stat: 'avgAbs' },
         { key: 'clutch', group: 'Driver', label: 'Clutch', unit: '%', path: 'clutch', scale: 100, axis: { min: -10, max: 100 }, decimals: 0, stat: 'avg' },
+        { key: 'handbrake', group: 'Driver', label: 'Handbrake', unit: '%', path: 'handbrake', scale: 100, axis: { min: -10, max: 100 }, decimals: 0, stat: 'avg' },
         { key: 'gear', group: 'Driver', label: 'Gear', unit: '', path: 'gear', axis: 'auto', stepped: true, decimals: 0 },
         { key: 'rpm', group: 'Driver', label: 'RPM', unit: '', path: 'rpm', axis: 'max', decimals: 0, stat: 'avg' },
         { key: 'latG', group: 'Car', label: 'Lateral G', unit: 'g', path: 'accelX', axis: 'symmetric', decimals: 2, stat: 'avgAbs', smooth: 0.15 },

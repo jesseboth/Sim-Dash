@@ -304,17 +304,7 @@ const AutocrossScrubber = (function() {
 
     // Update play/pause button
     function updatePlayPauseButton() {
-        const icon = isPlaying ? '⏸' : '▶';
-
-        if (playPauseBtn) {
-            playPauseBtn.textContent = icon;
-        }
-
-        // Also update map play button if it exists
-        const mapPlayBtn = document.getElementById('mapPlayBtn');
-        if (mapPlayBtn) {
-            mapPlayBtn.textContent = icon;
-        }
+        AutocrossIcons.set(playPauseBtn, isPlaying);
     }
 
     // Handle mouse down

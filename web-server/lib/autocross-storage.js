@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const track = require('../src/autocross-track');
 const autoSectors = require('./autocross-auto-sectors');
+const video = require('./autocross-video');
 
 // Base directory for autocross data (now in telemetry/data/autocross)
 const DATA_DIR = path.join(__dirname, '../../telemetry/data/autocross');
@@ -378,8 +379,13 @@ function deleteRun(courseId, runId) {
             return false; // Run not found
         }
 
-        // Delete the run file
+        // Delete the run file and its video
         fs.unlinkSync(runFile);
+        try {
+            video.deleteRunVideoFiles(courseId, runId);
+        } catch (err) {
+            console.error('Error deleting run video:', err);
+        }
 
         // Update course metadata and rebuild top 10
         updateCourseMetadata(courseId);
@@ -414,6 +420,27 @@ function updateRunDetails(courseId, runId, details) {
         return true;
     } catch (err) {
         console.error('Error updating run details:', err);
+        return false;
+    }
+}
+
+/**
+ * Delete the video of a run. The telemetry stays.
+ */
+function removeRunVideo(courseId, runId) {
+    try {
+        const runFile = path.join(DATA_DIR, courseId, 'runs', `${runId}.json`);
+        if (!fs.existsSync(runFile)) return false;
+
+        video.deleteRunVideoFiles(courseId, runId);
+        const run = JSON.parse(fs.readFileSync(runFile, 'utf8'));
+        if (run.video) {
+            delete run.video;
+            writeFileAtomic(runFile, JSON.stringify(run));
+        }
+        return true;
+    } catch (err) {
+        console.error('Error deleting run video:', err);
         return false;
     }
 }
@@ -656,6 +683,7 @@ module.exports = {
     saveRun,
     deleteRun,
     updateRunDetails,
+    removeRunVideo,
     updateCones,
     loadTop10,
     rebuildTop10,

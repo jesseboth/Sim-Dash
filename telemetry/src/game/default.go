@@ -197,8 +197,10 @@ func defaultSample(f32map map[string]float32, u8map map[string]uint8) util.Telem
         Steer:  roundTo(f32map["Steer"], 2),
         Clutch: roundTo(f32map["Clutch"], 3),
         Rpm:    float32(math.Round(float64(f32map["CurrentEngineRpm"]))),
+        HandBrake: roundTo(f32map["Handbrake"], 3),
         Gear:   gear,
     }
+    _, sample.HasHandBrake = f32map["Handbrake"]
     for i, wheel := range [4]string{"FL", "FR", "BL", "BR"} {
         sample.WheelSpeed[i] = roundTo(absFloat32(mph(f32map["CPForwardSpeed"+wheel])), 1)
     }

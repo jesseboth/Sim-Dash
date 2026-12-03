@@ -591,6 +591,7 @@ func (r *Recorder) prepareRunData(samples []util.TelemetrySample, lapTime float3
 	posZ := make([]float32, n)
 	steer := make([]float32, n)
 	clutch := make([]float32, n)
+	var handbrake []float32
 	rpm := make([]float32, n)
 	gear := make([]int32, n)
 	wheelSpeed := util.NewWheelChannel(n)
@@ -615,6 +616,13 @@ func (r *Recorder) prepareRunData(samples []util.TelemetrySample, lapTime float3
 		posZ[i] = sample.PosZ
 		steer[i] = sample.Steer
 		clutch[i] = sample.Clutch
+		// Only games that send the handbrake get the channel
+		if sample.HasHandBrake {
+			if handbrake == nil {
+				handbrake = make([]float32, n)
+			}
+			handbrake[i] = sample.HandBrake
+		}
 		rpm[i] = sample.Rpm
 		gear[i] = sample.Gear
 		wheelSpeed.Set(i, sample.WheelSpeed)
@@ -680,6 +688,7 @@ func (r *Recorder) prepareRunData(samples []util.TelemetrySample, lapTime float3
 			PosZ:       posZ,
 			Steer:      steer,
 			Clutch:     clutch,
+			HandBrake:  handbrake,
 			Rpm:        rpm,
 			Gear:       gear,
 			WheelSpeed: wheelSpeed,

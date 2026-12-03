@@ -27,6 +27,9 @@ type TelemetrySample struct {
     LapTime   float32 `json:"lapTime"`
     Steer     float32
     Clutch    float32
+    HandBrake float32
+    // The game sends the handbrake (Forza, EA WRC)
+    HasHandBrake bool
     Rpm       float32
     Gear      int32
     YawRate   float32 // deg/s
@@ -86,6 +89,7 @@ type AutocrossTelemetry struct {
     PosZ       []float32 `json:"posZ"`
     Steer      []float32 `json:"steer,omitempty"`
     Clutch     []float32 `json:"clutch,omitempty"`
+    HandBrake  []float32 `json:"handbrake,omitempty"`
     Rpm        []float32 `json:"rpm,omitempty"`
     Gear       []int32   `json:"gear,omitempty"`
     YawRate    []float32 `json:"yawRate,omitempty"`

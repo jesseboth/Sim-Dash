@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const fsPromises = require('fs').promises;
 const autocrossVideo = require('./lib/autocross-video');
+const relayLink = require('./lib/relay');
 const { spawn } = require('child_process');
 const port = process.env.PORT || 3000;
 const animate = process.env.ANIMATE || false;
@@ -107,6 +108,11 @@ const server = http.createServer((req, res) =>  {
 
     else if ((req.method === 'GET' || req.method === 'HEAD') && autocrossVideo.isVideoUrl(req.url)) {
         autocrossVideo.serveVideo(req, res);
+        return;
+    }
+
+    else if (req.url === '/relay/heartbeat' && req.method === 'POST') {
+        relayLink.handleHeartbeat(req, res);
         return;
     }
 
@@ -248,6 +254,7 @@ const server = http.createServer((req, res) =>  {
 });
 const PORT = process.env.PORT || port;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+relayLink.startDiscovery(PORT);
 
 // Function to read and parse the JSON file
 const getJsonData = (filePath) => {

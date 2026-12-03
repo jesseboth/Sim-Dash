@@ -653,6 +653,8 @@ func forzaSample(f32map map[string]float32, u8map map[string]uint8, s8map map[st
         PosZ:   f32map["PositionY"],
         Steer:  roundTo(float32(s8map["Steer"])/127, 2),
         Clutch: roundTo(float32(u8map["Clutch"])/255, 3),
+        HandBrake:    roundTo(float32(u8map["HandBrake"])/255, 3),
+        HasHandBrake: true,
         Rpm:    float32(math.Round(float64(f32map["CurrentEngineRpm"]))),
         Gear:   gear,
     }

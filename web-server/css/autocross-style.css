@@ -399,6 +399,30 @@ body.runs-collapsed {
     font-size: 0.8rem;
 }
 
+.video-download-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.15);
+    color: #111;
+    border-radius: 4px;
+    width: 1.8rem;
+    height: 1.4rem;
+}
+
+.video-download-btn:hover {
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.video-download-btn.hidden {
+    display: none;
+}
+
+.video-download-btn .icon {
+    width: 0.9rem;
+    height: 0.9rem;
+}
+
 .video-card-time {
     margin-left: auto;
     font-family: 'Cousine', monospace;
@@ -413,6 +437,9 @@ body.runs-collapsed {
 }
 
 .video-play-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border: none;
     background: rgba(0, 0, 0, 0.15);
     color: #111;
@@ -449,10 +476,6 @@ body.runs-collapsed {
 
 .video-status.hidden {
     display: none;
-}
-
-.video-toggle {
-    margin-left: 6px;
 }
 
 .video-toggle.hidden {
@@ -1928,6 +1951,122 @@ body.runs-collapsed {
     border: 1px solid var(--accent-success);
 }
 
+/* Video record toggle: greyed out until OBS is set up */
+.video-record-toggle {
+    opacity: 0.55;
+}
+
+.video-record-toggle.active {
+    opacity: 1;
+    border: 1px solid var(--accent-success);
+}
+
+.video-record-toggle.unconfigured {
+    opacity: 0.3;
+    filter: grayscale(1);
+    cursor: not-allowed;
+}
+
+.video-record-group {
+    display: flex;
+}
+
+.video-record-group .video-record-toggle {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.video-settings-btn {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    margin-left: 1px;
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+}
+
+/* Video settings dialog */
+.video-settings {
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.settings-heading {
+    font-size: 1rem;
+    margin: 1.25rem 0 0.5rem;
+    color: var(--text-primary);
+}
+
+.video-settings h2 + form .settings-heading:first-child {
+    margin-top: 0;
+}
+
+.settings-help {
+    margin: 0 0 0.75rem;
+}
+
+.video-settings .form-group {
+    margin-bottom: 0.75rem;
+}
+
+.form-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-end;
+}
+
+.form-row .form-group {
+    flex: 1;
+}
+
+.form-row .obs-port {
+    flex: 0 0 7rem;
+}
+
+.obs-test-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2rem;
+}
+
+.obs-test-result {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.obs-test-result.ok {
+    color: var(--accent-success);
+}
+
+.obs-test-result.error {
+    color: var(--accent-secondary);
+}
+
+.relay-status {
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    margin-bottom: 0.5rem;
+}
+
+.relay-status .dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    margin-right: 0.4rem;
+    background: var(--accent-secondary);
+}
+
+.relay-status .dot.ok {
+    background: var(--accent-success);
+}
+
+.modal-title-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
 /* Course dialogs */
 .modal-text {
     color: var(--text-secondary);
@@ -2543,4 +2682,272 @@ body.runs-collapsed {
     color: var(--text-primary);
     background: var(--bg-tertiary);
     font-weight: 600;
+}
+
+/* Video player window with the dash overlay */
+.player {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    background: rgba(0, 0, 0, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+}
+
+.player-window {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(96vw, calc((94dvh - 52px) * 16 / 9));
+    height: min(94dvh, calc(96vw * 9 / 16 + 52px));
+    background: #000;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+}
+
+.player-top {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 52px;
+    padding: 0 0.5rem 0 0.75rem;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+.player-title {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.player-seek {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--accent-primary);
+}
+
+.player-time {
+    font-family: monospace;
+    white-space: nowrap;
+    color: var(--text-secondary);
+}
+
+.player-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    cursor: pointer;
+}
+
+.player-btn .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.player-view {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.player-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.player-stage {
+    position: absolute;
+    pointer-events: none;
+}
+
+/* Render page of the MP4 export: the stage is the whole frame */
+.render-stage {
+    left: 0;
+    top: 0;
+}
+
+.player-dash {
+    position: absolute;
+    border: 0;
+    background: rgba(0, 0, 0, 0.8);
+    border-radius: 8px 8px 0 0;
+}
+
+.player-gmeter {
+    position: absolute;
+    background: rgba(0, 0, 0, 0.8);
+    border-radius: 8px;
+}
+
+.player-pedals {
+    position: absolute;
+    background: rgba(0, 0, 0, 0.8);
+    border-radius: 8px;
+}
+
+.player-dash.hidden,
+.player-pedals.hidden,
+.player-gmeter.hidden {
+    display: none;
+}
+
+.player-map {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.player-status {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+}
+
+.player-status.hidden {
+    display: none;
+}
+
+/* MP4 export panel of the player */
+.player-export {
+    position: absolute;
+    top: 60px;
+    right: 8px;
+    z-index: 2;
+    width: min(340px, calc(100% - 16px));
+    padding: 1rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+}
+
+.player-export.hidden {
+    display: none;
+}
+
+.player-export-title {
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+}
+
+.player-export-parts,
+.player-export-lead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.player-export label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 32px;
+}
+
+.player-export input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+}
+
+.player-export input[type="number"] {
+    width: 3.5rem;
+    padding: 0.25rem;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-primary);
+}
+
+.player-export-ready {
+    font-size: 0.85rem;
+    color: var(--text-secondary, #bbb);
+}
+
+.player-export-ready.hidden,
+.player-export-download.hidden {
+    display: none;
+}
+
+.player-export-download {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.player-export-progress {
+    margin-bottom: 0.75rem;
+}
+
+.player-export-progress.hidden {
+    display: none;
+}
+
+.player-export-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--bg-tertiary);
+    overflow: hidden;
+    margin-bottom: 0.35rem;
+}
+
+.player-export-fill {
+    height: 100%;
+    width: 0;
+    background: var(--accent-primary);
+    transition: width 0.3s;
+}
+
+.player-export-text {
+    color: var(--text-secondary);
+}
+
+.player-export-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+/* SVG icons in buttons */
+.icon {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    pointer-events: none;
+}
+
+.btn-icon .icon {
+    width: 14px;
+    height: 14px;
+}
+
+.icon-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
 }

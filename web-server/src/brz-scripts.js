@@ -265,8 +265,8 @@ function fillGauge(segs, fraction) {
 function buildRight(svg) {
     el("text", { x: 1124, y: 340, class: "small", "font-size": 22 }, svg, "LAP");
     brz.lapCount = el("text", { x: 1124, y: 374, class: "value", "font-size": 38 }, svg, "--");
-    brz.ampm = el("text", { x: 1400, y: 340, class: "small", "font-size": 22, "text-anchor": "end" }, svg, "");
-    brz.clock = el("text", { x: 1400, y: 374, class: "value", "font-size": 38, "text-anchor": "end" }, svg, "");
+    brz.ampm = el("text", { x: 1400, y: 340, class: "small dash-clock", "font-size": 22, "text-anchor": "end" }, svg, "");
+    brz.clock = el("text", { x: 1400, y: 374, class: "value dash-clock", "font-size": 38, "text-anchor": "end" }, svg, "");
 
     // Traction light under the panel; updateTraction in dash-scripts.js blinks it
     const traction = el("image", { id: "traction", x: 1240, y: 648, width: 42, height: 40, href: "img/traction.png" }, svg);

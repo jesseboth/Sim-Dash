@@ -156,7 +156,7 @@ function buildText(svg) {
         tcr.fuelSegs.push(el("rect", { x: 282 + i * 16, y: 602, width: 12, height: 20, fill: "#2a2b30" }, svg));
     }
     tcr.fuelValue = el("text", { x: 450, y: 612, class: "value", "font-size": 26 }, svg, "--");
-    tcr.clock = el("text", { x: 210, y: 665, class: "value", "font-size": 44 }, svg, "");
+    tcr.clock = el("text", { x: 210, y: 665, class: "value dash-clock", "font-size": 44 }, svg, "");
 
     // Traction light; updateTraction in dash-scripts.js blinks it
     const traction = el("image", { id: "traction", x: 540, y: 589, width: 48, height: 46, href: "img/traction.png" }, svg);

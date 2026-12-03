@@ -346,7 +346,7 @@ function buildDataPage(screen, g) {
     gt4.best = el("text", { x: 1352, y: 448, class: "lcd", "font-size": 28, "text-anchor": "end" }, page, "- -");
 
     el("line", { x1: 1095, y1: 480, x2: 1345, y2: 480, stroke: "rgba(255, 255, 255, 0.5)", "stroke-width": 1.5 }, page);
-    gt4.clock = el("text", { x: 1240, y: 510, class: "lcd", "font-size": 32, "text-anchor": "middle" }, page, "");
+    gt4.clock = el("text", { x: 1240, y: 510, class: "lcd dash-clock", "font-size": 32, "text-anchor": "middle" }, page, "");
     gt4.split = el("text", { x: 1240, y: 546, class: "lcd", "font-size": 28, "text-anchor": "middle" }, page, "");
     return page;
 }
@@ -358,7 +358,7 @@ function buildIdlePage(screen) {
     car.addEventListener("error", () => car.remove());
     logo(page, 1236, 418, 30);
     el("line", { x1: 1100, y1: 466, x2: 1345, y2: 466, stroke: "rgba(255, 255, 255, 0.35)", "stroke-width": 1.5 }, page);
-    gt4.idleClock = el("text", { x: 1236, y: 510, class: "lcd", "font-size": 36, "text-anchor": "middle" }, page, "");
+    gt4.idleClock = el("text", { x: 1236, y: 510, class: "lcd dash-clock", "font-size": 36, "text-anchor": "middle" }, page, "");
     return page;
 }
 

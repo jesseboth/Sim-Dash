@@ -41,3 +41,17 @@ func TestRunWithoutDashHasNoDashField(t *testing.T) {
 		t.Fatalf("expected no dash, got %+v", run.Dash)
 	}
 }
+
+// Only a game that sends the handbrake gives the run a handbrake channel
+func TestHandbrakeChannelOnlyWhenTheGameSendsIt(t *testing.T) {
+	util.SetDash("")
+	r := NewRecorder("FM", false)
+	r.startRun(0.01, time.Now())
+	samples := []util.TelemetrySample{{HandBrake: 0, HasHandBrake: true}, {HandBrake: 1, HasHandBrake: true}}
+	if run := r.prepareRunData(samples, 60, 0, true); len(run.Telemetry.HandBrake) != 2 || run.Telemetry.HandBrake[1] != 1 {
+		t.Fatalf("handbrake: got %v", run.Telemetry.HandBrake)
+	}
+	if run := r.prepareRunData([]util.TelemetrySample{{}, {}}, 60, 0, true); run.Telemetry.HandBrake != nil {
+		t.Fatalf("expected no handbrake channel, got %v", run.Telemetry.HandBrake)
+	}
+}

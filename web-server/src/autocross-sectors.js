@@ -728,7 +728,7 @@ const AutocrossSectors = (function () {
 
     function updatePlayBtn() {
         const btn = document.getElementById('sectorPlayBtn');
-        if (btn) btn.textContent = isPlaying ? '⏸ Pause' : '▶ Play';
+        AutocrossIcons.set(btn, isPlaying, isPlaying ? 'Pause' : 'Play');
     }
 
     // --- Frontmost run ---

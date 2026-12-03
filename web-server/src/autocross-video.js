@@ -28,6 +28,44 @@ const AutocrossVideo = (function () {
         if (toggleBtn) toggleBtn.addEventListener('click', toggleHidden);
         new ResizeObserver(fitWidth).observe(container);
         visibility = new IntersectionObserver(onVisibility, { root: list, threshold: 0.02 });
+        initRecordButton();
+    }
+
+    // Title bar Video button: video records for new runs when on. Greyed out until OBS is set up.
+    // A change during a run acts on the next run.
+    let recordStatus = { configured: false, record: false };
+
+    async function initRecordButton() {
+        const btn = document.getElementById('videoRecordBtn');
+        if (!btn) return;
+        btn.addEventListener('click', async () => {
+            if (!recordStatus.configured) {
+                window.AutocrossVideoSettings?.open();
+                return;
+            }
+            recordStatus = await apiRequest('setVideoRecord', { record: !recordStatus.record });
+            updateRecordButton();
+            showToast(recordStatus.record ? 'Video on. It records from the next run.' : 'Video off', 'info');
+        });
+        await refreshRecordButton();
+    }
+
+    async function refreshRecordButton() {
+        try {
+            recordStatus = await apiRequest('getVideoStatus');
+        } catch {
+            recordStatus = { configured: false, record: false };
+        }
+        updateRecordButton();
+    }
+
+    function updateRecordButton() {
+        const btn = document.getElementById('videoRecordBtn');
+        const on = recordStatus.configured && recordStatus.record;
+        btn.classList.toggle('unconfigured', !recordStatus.configured);
+        btn.classList.toggle('active', on);
+        btn.title = !recordStatus.configured ? 'Video is not set up. Tap to set up OBS.'
+            : on ? 'Video records for each run' : 'Video is off';
     }
 
     // Only the videos that show in the column follow the scrubber and download data.
@@ -150,22 +188,31 @@ const AutocrossVideo = (function () {
     function createView(run) {
         const card = document.createElement('div');
         card.className = 'video-card';
+        card.dataset.runId = run.runId;
 
         const bar = document.createElement('div');
         bar.className = 'video-card-bar';
         const playBtn = document.createElement('button');
         playBtn.type = 'button';
         playBtn.className = 'video-play-btn';
-        playBtn.title = 'Play';
-        playBtn.textContent = '▶';
+        playBtn.title = 'Play full screen with the dash';
+        playBtn.innerHTML = AutocrossIcons.play;
         playBtn.addEventListener('click', () => {
-            if (window.AutocrossScrubber) AutocrossScrubber.togglePlayback();
+            // The player starts at the scrubber position of this run
+            if (lastPlaying && window.AutocrossScrubber) AutocrossScrubber.togglePlayback();
+            const view = views.get(card.dataset.runId);
+            if (view) AutocrossPlayer.open(view.run, runTimeAt(view.run, lastTime));
         });
         const title = document.createElement('span');
         title.className = 'video-card-title';
         const lapTime = document.createElement('span');
         lapTime.className = 'video-card-time';
-        bar.append(playBtn, title, lapTime);
+        // Shows when the run has an export that is up to date
+        const downloadLink = document.createElement('a');
+        downloadLink.className = 'video-download-btn hidden';
+        downloadLink.title = 'Download the MP4 with the dash';
+        downloadLink.innerHTML = AutocrossIcons.download;
+        bar.append(playBtn, title, lapTime, downloadLink);
 
         const frame = document.createElement('div');
         frame.className = 'video-frame';
@@ -181,7 +228,7 @@ const AutocrossVideo = (function () {
 
         card.append(bar, frame);
 
-        const view = { run, card, bar, title, lapTime, video, status, pending: null, onScreen: true };
+        const view = { run, card, bar, title, lapTime, downloadLink, video, status, pending: null, onScreen: true };
         video.addEventListener('loadeddata', () => {
             status.classList.add('hidden');
             if (isShown() && view.onScreen) syncView(view, lastTime, lastPlaying);
@@ -192,10 +239,19 @@ const AutocrossVideo = (function () {
             view.pending = null;
             seekView(view, target);
         });
-        video.addEventListener('error', () => {
+        video.addEventListener('error', async () => {
             status.textContent = 'Video not found';
             status.classList.remove('hidden');
             card.classList.add('video-missing');
+            // The server tells when a video drive is not mounted: the video can be on it
+            try {
+                const res = await fetch(video.src, { method: 'HEAD' });
+                if (res.headers.get('X-Video-Missing') === 'drive-offline') {
+                    status.textContent = 'Video drive not mounted';
+                }
+            } catch {
+                // keep "Video not found"
+            }
         });
         video.src = videoUrl(run, false);
         return view;
@@ -241,6 +297,27 @@ const AutocrossVideo = (function () {
         });
 
         updateVisibility();
+        refreshExports();
+    }
+
+    // Download buttons for the runs that have an up-to-date MP4 export
+    async function refreshExports() {
+        const shown = [...views.values()];
+        if (!shown.length) return;
+        let exports;
+        try {
+            exports = await apiRequest('getVideoExports', {
+                courseId: shown[0].run.courseId, runIds: shown.map(v => v.run.runId) });
+        } catch {
+            return;
+        }
+        views.forEach(view => {
+            const found = exports[view.run.runId];
+            view.downloadLink.classList.toggle('hidden', !found);
+            if (!found) return;
+            view.downloadLink.href = found.url;
+            view.downloadLink.download = window.AutocrossPlayer?.exportFileName(view.run) || '';
+        });
     }
 
     // Seek a paused video. While a seek is in progress, only the newest target is kept.
@@ -295,7 +372,7 @@ const AutocrossVideo = (function () {
         setRuns([]);
     }
 
-    return { init, setRuns, seekTo, clear, videoTime };
+    return { init, setRuns, seekTo, clear, videoTime, videoUrl, refreshRecordButton, refreshExports };
 })();
 
 document.addEventListener('DOMContentLoaded', () => AutocrossVideo.init());
