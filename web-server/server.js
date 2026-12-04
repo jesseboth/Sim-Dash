@@ -4,6 +4,7 @@ const fs = require('fs');
 const fsPromises = require('fs').promises;
 const autocrossVideo = require('./lib/autocross-video');
 const relayLink = require('./lib/relay');
+const videoRecorder = require('./lib/video-recorder');
 const { spawn } = require('child_process');
 const port = process.env.PORT || 3000;
 const animate = process.env.ANIMATE || false;
@@ -71,6 +72,7 @@ const server = http.createServer((req, res) =>  {
     myEmitter.emit('log', `${req.url}\t${req.method}`, 'reqLog.txt');
 
     // Route on the path only: a query string (e.g. a cache-buster) is ignored
+    const fullUrl = new URL(req.url, 'http://localhost');
     req.url = req.url.split('?')[0];
 
     // Handle autocross route early
@@ -113,6 +115,10 @@ const server = http.createServer((req, res) =>  {
 
     else if (req.url === '/relay/heartbeat' && req.method === 'POST') {
         relayLink.handleHeartbeat(req, res);
+        return;
+    }
+    else if (req.url === '/relay/upload' && req.method === 'PUT') {
+        videoRecorder.handleUpload(req, res, fullUrl);
         return;
     }
 
@@ -255,6 +261,7 @@ const server = http.createServer((req, res) =>  {
 const PORT = process.env.PORT || port;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 relayLink.startDiscovery(PORT);
+videoRecorder.start();
 
 // Function to read and parse the JSON file
 const getJsonData = (filePath) => {

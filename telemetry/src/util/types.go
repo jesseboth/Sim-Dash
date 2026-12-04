@@ -47,6 +47,7 @@ type AutocrossRun struct {
     RunID      string              `json:"runId"`
     CourseID   string              `json:"courseId"`
     Timestamp  string              `json:"timestamp"`
+    StartedAt  string              `json:"startedAt,omitempty"` // wall clock at timer 0, RFC 3339 with ms
     Game       string              `json:"game,omitempty"`
     LapTime    float32             `json:"lapTime"`
     CarID      string              `json:"carId"`

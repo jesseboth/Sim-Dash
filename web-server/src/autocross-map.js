@@ -813,7 +813,7 @@ const AutocrossMap = (function() {
         });
     }
 
-    // START line at the launch, S1 line where the run's timer started (time 0), finish line where it stopped
+    // START line at the launch, an unlabelled line where the run's timer started (time 0), finish line where it stopped
     function drawStartFinish(run) {
         if (!run) return;
         const { posX, posY, timestamps } = run.telemetry;
@@ -836,7 +836,7 @@ const AutocrossMap = (function() {
 
         // Timing start and finish on the same line (closed course): one line, one label
         const sameLine = Math.hypot(posX[n - 1] - sx, posY[n - 1] - sy) < 10;
-        drawGateLine(sx, sy, posX[ahead] - sx, posY[ahead] - sy, sameLine ? 'S1 / FINISH' : 'S1');
+        drawGateLine(sx, sy, posX[ahead] - sx, posY[ahead] - sy, sameLine ? 'FINISH' : '');
         if (sameLine) return;
 
         let behind = n - 2;
@@ -870,11 +870,13 @@ const AutocrossMap = (function() {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 10px Arial';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, p.x + Math.cos(perp) * (len + 16), p.y + Math.sin(perp) * (len + 16));
+        if (label) {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 10px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, p.x + Math.cos(perp) * (len + 16), p.y + Math.sin(perp) * (len + 16));
+        }
         ctx.restore();
     }
 

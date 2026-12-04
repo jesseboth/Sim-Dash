@@ -44,6 +44,10 @@ The class lists of the games are in `web-server/data/games.json` (`classes` of e
 
 The top level has `runId`, `courseId`, `timestamp`, `game`, `lapTime`, `carId`, `trackId`, `cones`, `isValid`, `telemetry` and `statistics`.
 
+`startedAt` is the wall clock at time 0 (RFC 3339, UTC, with ms). The video recording uses it to find the run in the OBS file. Runs from before this field have no `startedAt`.
+
+`video` is optional: `zero` and `finish` (see 5.6), and `state` (`pending` while the video is in OBS or in upload, `ready`, or `error` with `message`).
+
 `dash` is optional: `name` is the dash page that was active when the run started (for example `rally`, the file `views/rally-dash.html`). `data` is the live `/telemetry` JSON of the last packet of the run. It is not the JSON at the run start, because some values grow while the car drives: when the game sends no max RPM, the max RPM comes from the limiter. The video overlay uses `data` for the values that the run samples do not hold, for example the maximum RPM for the shift lights. Runs from before this field have no `dash`.
 
 The user details are optional: `name`, `driver`, `car`, `carClass` and `notes`. The `updateRun` action sets them. An empty value removes the field.
@@ -174,6 +178,7 @@ If the page cannot get the recorder status 10 times (2 s), it shows "Recorder of
 - Sector times come from the run positions, not from the scrubber time. Sectors must not change when the user aligns runs.
 - The START line is the launch point, where the data starts. It is not a timing line.
 - Sector 1 (S1) starts at time 0, where the game timer starts. The last sector ends at the finish.
+- On the map, the line at time 0 has no label: the start of S1 is clear. On a closed course, this line has the label FINISH.
 - Each sector line has the label of the sector that starts at it. The first sector line is S2, the second is S3, and so on. The map, the scrubber, the charts and the sector chips use these labels.
 - Cones do not add time to a sector. The sector table shows "+1" for each cone.
 - Sector marks are white, so that they are different from all run colors.
@@ -221,7 +226,7 @@ If the page cannot get the recorder status 10 times (2 s), it shows "Recorder of
 - During a seek, a video gets only the newest position. During playback, the videos play by themselves. A drift of less than 0.5 s changes the playback rate (a maximum of ±25 %). A larger drift causes a seek.
 - Before the start or after the end of the clip, a video shows its first or last frame.
 - Scrubber playback follows the real time, not a fixed step for each timer tick.
-- The "🎥 Video" button in the title bar, next to "Live", sets video recording on or off for new runs. The setting is on the server (`video-settings.json` in the autocross data folder, field `record`), the same on all devices. The default is on. The recorder reads the setting when a run starts, thus a change during a run applies to the next run. When OBS is not set up (no `obsHost`), the button is grey, and a tap opens the video settings. The page does not get the OBS password.
+- The "🎥 Video" button in the title bar, next to "Live", sets video recording on or off for new runs. The setting is on the server (`video-settings.json` in the autocross data folder, field `record`), the same on all devices. The default is on. When the button goes off while OBS records, OBS stops at once; the runs in that file still get their video. When OBS is not set up (no `obsHost`), the button is grey, and a tap opens the video settings. The page does not get the OBS password.
 - ⚙ next to "🎥 Video" opens the video settings:
   - OBS address, port and password (`video-settings.json`). The page gets only whether a password is set. An empty password field keeps the saved password. "Test" connects to obs-websocket v5 from the server and shows the OBS version and the recording folder, or the error.
   - SimDashRelay connection: PC name, address, version and last heartbeat. A relay without a heartbeat for 30 s is "Not connected". The status updates every 3 s while the dialog is open. The relay jobs that are not for video (AC Rally) do not show here.
@@ -259,6 +264,20 @@ If the page cannot get the recorder status 10 times (2 s), it shows "Recorder of
   - A missing video: the video card shows "Video not found". When a folder of the list is not available, the server sends `X-Video-Missing: drive-offline` and the card shows "Video drive not mounted". The run data, map and charts do not change.
   - "Delete video" and "Delete" remove the video files of the run from all folders.
   - A drive mounted after the container starts is not in the container. Mount it (for example in `/etc/fstab` with `nofail`), then restart the container.
+- Video recording (`lib/video-recorder.js`, `relay/video.go`):
+  - The server reads the recorder status (`RECORDER_STATUS_URL`, default `http://localhost:8888/autocross/recording/status`) every 250 ms.
+  - OBS records while the recorder is armed (Start), "🎥 Video" is on and OBS is set up. The server sends `StartRecord` to OBS. It finds the start time of the recording from `GetRecordStatus` (`outputDuration`, the answer with the shortest round trip of three).
+  - The recorder writes `startedAt` in each run: the wall clock at timer 0, with ms. A run saved while OBS records goes into the open OBS file (a segment) and gets `video: { state: "pending" }`.
+  - When no run is active for 2 s after a run is saved, the server sends `StopRecord`, then `StartRecord`. Thus each file holds the runs since the last file, and laps without a stop stay in one file. Stop and "🎥 Video" off also stop OBS.
+  - A file with runs goes on the upload list; a file without runs goes on the delete list (`video-jobs.json` in the autocross data folder). The list stays after a server restart.
+  - The heartbeat answer gives SimDashRelay the lists (`video.uploads`, `video.deletes`, `{ id, path }`), and the heartbeat comes every 2 s while the lists are not empty. The relay waits until the file does not grow, then sends it with `PUT /relay/upload?id=<id>`. The server writes it to `<video folder>/.incoming/` and answers with the size it got. The relay deletes the file only when that size is the full size. A failed upload keeps the file; the relay tries again after 30 s and sends the problem in the next heartbeat (`failed`). When no video folder is available, the server refuses the upload (HTTP 507), and the file stays on the gaming PC.
+  - The relay reads and deletes only files with a video extension (`.mp4`, `.mkv`, `.mov`, `.flv`) and a full path.
+  - For each run in the file, the server cuts two copies to `<video folder>/<courseId>/`:
+    - `<runId>-hd.mp4`: the original video and sound, with no new encode (`-c copy`).
+    - `<runId>.mp4`: the review copy for the video cards: 480 lines or less, H.264 CRF 28, a key frame every 0.5 s, no sound.
+  - Both copies start at the last key frame 15 s or more before the timer start, and end 10 s after the finish (or at the end of the file). Then `run.video` gets `zero`, `finish` and `state: "ready"`. The server deletes the uploaded file after the copies are made.
+  - A run without `state` or with `state: "ready"` shows a video card. A run with `pending` or `error` does not. A run deleted, or with its video deleted, before the copies are made gets no copies.
+  - When OBS does not start, the page shows "Video not recording: <reason>. The run records without video." at the top right: 3 s after Start, and when a run starts. The server tries to start OBS again every 10 s while the recorder is armed (`getVideoRecorderStatus`).
 
 ### 5.7 Scrolling
 
@@ -292,5 +311,4 @@ On the development PC, a different application uses port 8888. Then the recorder
 
 - Re-arm: if the car drives back to the start without a session reset, record the next attempt. Do not save the drive back.
 - Rally: DiRT Rally 2 and EA WRC give stage distance. Use it to align runs by distance.
-- Video: OBS recording control from the recorder, and transfer of the files to the server through SimDashRelay.
 - Keep new recorder work game-neutral. Each game must only need its own packet parser.

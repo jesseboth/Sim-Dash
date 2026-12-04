@@ -28,6 +28,7 @@ type serverLink struct {
 	host      string
 	client    *http.Client
 	targets   func() []string
+	video     *videoWorker
 }
 
 func newServerLink(st *relayState, address, cacheFile string) *serverLink {
@@ -39,6 +40,7 @@ func newServerLink(st *relayState, address, cacheFile string) *serverLink {
 		host:      host,
 		client:    &http.Client{Timeout: 5 * time.Second},
 		targets:   broadcastTargets,
+		video:     newVideoWorker(),
 	}
 }
 
@@ -69,9 +71,12 @@ func (l *serverLink) findServer() (string, string) {
 	return "", ""
 }
 
-// heartbeat sends the relay status and gives the settings and the time to the next heartbeat
+// heartbeat sends the relay status and gives the settings and the time to the next heartbeat.
+// It starts the video work of the answer.
 func (l *serverLink) heartbeat(addr string) (*serverSettings, time.Duration, error) {
-	body, _ := json.Marshal(map[string]any{"version": version, "host": l.host, "jobs": l.st.jobs()})
+	v := l.video.report()
+	body, _ := json.Marshal(map[string]any{"version": version, "host": l.host, "jobs": l.st.jobs(),
+		"deleted": v["deleted"], "failed": v["failed"]})
 	resp, err := l.client.Post("http://"+addr+"/relay/heartbeat", "application/json", bytes.NewReader(body))
 	if err != nil {
 		return nil, 0, err
@@ -83,10 +88,12 @@ func (l *serverLink) heartbeat(addr string) (*serverSettings, time.Duration, err
 	var answer struct {
 		PollSeconds int            `json:"pollSeconds"`
 		Settings    serverSettings `json:"settings"`
+		Video       videoWork      `json:"video"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil {
 		return nil, 0, err
 	}
+	l.video.update(addr, answer.Video)
 	poll := time.Duration(answer.PollSeconds) * time.Second
 	if poll < time.Second || poll > time.Minute {
 		poll = retryTime

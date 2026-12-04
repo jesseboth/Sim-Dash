@@ -277,6 +277,8 @@ const AutocrossRecorder = (function() {
                 state = STATE.RECORDING;
                 startStatusPolling();
                 console.log('Recording started on course:', currentCourseId);
+                // OBS needs a moment to start
+                setTimeout(() => window.AutocrossVideo?.checkRecording(), 3000);
             } else {
                 showToast('Failed to start recording: ' + (result.error || 'Unknown error'), 'error');
             }
@@ -780,6 +782,7 @@ const AutocrossRecorder = (function() {
 
     // Poll recording status for UI updates
     let lastRunSavedAt = 0;
+    let lastRunActive = false;
     let statusRequestPending = false;
     let failedPolls = 0;
     const OFFLINE_AFTER_FAILURES = 10; // 2 s of failed polls
@@ -820,6 +823,8 @@ const AutocrossRecorder = (function() {
                 failedPolls = 0;
 
                 if (window.AutocrossLive) AutocrossLive.onStatus(status);
+                if (status.runActive && !lastRunActive) window.AutocrossVideo?.checkRecording();
+                lastRunActive = Boolean(status.runActive);
 
                 if (status.isRecording) {
                     state = STATE.RECORDING;

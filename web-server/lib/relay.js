@@ -9,6 +9,7 @@ const DISCOVER = 'SIMDASH-DISCOVER 1';
 const SETTINGS_FILE = path.join(__dirname, '../../telemetry/data/autocross/relay-settings.json');
 const DEFAULT_SETTINGS = { acrally: { enabled: true, rate: 60 } };
 const POLL_SECONDS = 10;
+const BUSY_POLL_SECONDS = 2; // while the relay has video work
 const MAX_BODY = 64 * 1024;
 
 let relay = null; // the last heartbeat: { host, version, ip, jobs, lastSeen }
@@ -49,7 +50,8 @@ function saveSettings(settings) {
     return current;
 }
 
-// POST /relay/heartbeat: { version, host, jobs }. The answer holds the relay settings.
+// POST /relay/heartbeat: { version, host, jobs, deleted, failed }. The answer holds the relay settings
+// and the video work: files to upload and files to delete on the gaming PC.
 function handleHeartbeat(req, res) {
     const chunks = [];
     let size = 0;
@@ -67,6 +69,10 @@ function handleHeartbeat(req, res) {
             res.end(JSON.stringify({ error: 'Bad JSON' }));
             return;
         }
+        const recorder = require('./video-recorder');
+        recorder.relayReport(body);
+        const work = recorder.relayWork();
+        const busy = work.uploads.length > 0 || work.deletes.length > 0;
         relay = {
             host: String(body.host || '').slice(0, 64),
             version: String(body.version || '').slice(0, 32),
@@ -75,7 +81,8 @@ function handleHeartbeat(req, res) {
             lastSeen: Date.now(),
         };
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ pollSeconds: POLL_SECONDS, settings: loadSettings() }));
+        res.end(JSON.stringify({ pollSeconds: busy ? BUSY_POLL_SECONDS : POLL_SECONDS,
+            settings: loadSettings(), video: work }));
     });
 }
 

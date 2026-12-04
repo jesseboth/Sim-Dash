@@ -91,6 +91,7 @@ type endedRun struct {
 	finalTimer float32
 	cones      int
 	penalties  []util.Penalty
+	started    time.Time
 	deadline   time.Time
 }
 
@@ -325,6 +326,7 @@ func (r *Recorder) endReset(f Frame, now time.Time) {
 			finalTimer: final,
 			cones:      r.cones,
 			penalties:  r.penalties,
+			started:    r.runStarted,
 			deadline:   now.Add(lastLapWait),
 		}
 		r.reset()
@@ -340,10 +342,10 @@ func (r *Recorder) checkPending(lastLap float32, now time.Time) {
 	}
 	if lapTimeAgrees(lastLap, p.finalTimer) {
 		r.pending = nil
-		r.save(p.samples, lastLap, p.cones, p.penalties, true, "timer reset")
+		r.save(p.samples, lastLap, p.cones, p.penalties, true, "timer reset", p.started)
 	} else if now.After(p.deadline) {
 		r.pending = nil
-		r.save(p.samples, p.finalTimer, p.cones, p.penalties, false, "restart")
+		r.save(p.samples, p.finalTimer, p.cones, p.penalties, false, "restart", p.started)
 	}
 }
 
@@ -366,7 +368,7 @@ func (r *Recorder) endRun(lastLap, finalTimer float32, reason string) {
 	if lapTimeAgrees(lastLap, finalTimer) {
 		lapTime = lastLap
 	}
-	r.save(r.buffer, lapTime, r.cones, r.penalties, true, reason)
+	r.save(r.buffer, lapTime, r.cones, r.penalties, true, reason, r.runStarted)
 	r.reset()
 }
 
@@ -376,7 +378,7 @@ func (r *Recorder) endDNF(finalTimer float32, reason string) {
 		r.discard(finalTimer, reason)
 		return
 	}
-	r.save(r.buffer, finalTimer, r.cones, r.penalties, false, reason)
+	r.save(r.buffer, finalTimer, r.cones, r.penalties, false, reason, r.runStarted)
 	r.reset()
 }
 
@@ -389,11 +391,11 @@ func (r *Recorder) discard(finalTimer float32, reason string) {
 }
 
 // save writes a run and tells the page
-func (r *Recorder) save(samples []util.TelemetrySample, lapTime float32, cones int, penalties []util.Penalty, finished bool, reason string) {
+func (r *Recorder) save(samples []util.TelemetrySample, lapTime float32, cones int, penalties []util.Penalty, finished bool, reason string, started time.Time) {
 	if r.debug {
 		log.Printf("Run saved - %s, finished %v, %.3f s", reason, finished, lapTime)
 	}
-	r.saveRun(samples, lapTime, cones, penalties, finished)
+	r.saveRun(samples, lapTime, cones, penalties, finished, started)
 	util.NotifyRunSaved()
 }
 
@@ -535,7 +537,7 @@ func absFloat32(x float32) float32 {
 }
 
 // saveRun saves the recorded run to disk
-func (r *Recorder) saveRun(samples []util.TelemetrySample, lapTime float32, cones int, penalties []util.Penalty, finished bool) {
+func (r *Recorder) saveRun(samples []util.TelemetrySample, lapTime float32, cones int, penalties []util.Penalty, finished bool, started time.Time) {
 	if len(samples) == 0 {
 		log.Println("No telemetry data to save")
 		return
@@ -543,6 +545,8 @@ func (r *Recorder) saveRun(samples []util.TelemetrySample, lapTime float32, cone
 
 	runData := r.prepareRunData(samples, lapTime, cones, finished)
 	runData.Penalties = penalties
+	// The video of the run lines up with this time
+	runData.StartedAt = started.UTC().Format("2006-01-02T15:04:05.000Z07:00")
 
 	runDir := filepath.Join("data", "autocross", r.courseID, "runs")
 	if err := os.MkdirAll(runDir, 0755); err != nil {

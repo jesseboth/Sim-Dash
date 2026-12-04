@@ -6,7 +6,7 @@ import (
 	"sync"
 )
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 // serverSettings is the relay settings from Sim-Dash. A missing value keeps the default.
 type serverSettings struct {

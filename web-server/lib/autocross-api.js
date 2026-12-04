@@ -4,6 +4,7 @@ const video = require('./autocross-video');
 const relay = require('./relay');
 const obs = require('./obs');
 const videoExport = require('./video-export');
+const videoRecorder = require('./video-recorder');
 
 /**
  * Handle autocross API requests
@@ -47,6 +48,9 @@ async function handleRequest(data) {
                 return storage.removeRunVideo(data.courseId, data.runId)
                     ? { success: true }
                     : { success: false, error: 'Failed to delete video or run not found' };
+
+            case 'getVideoRecorderStatus':
+                return { success: true, data: videoRecorder.getStatus() };
 
             case 'getVideoStatus':
                 return { success: true, data: video.getStatus() };

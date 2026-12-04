@@ -6,6 +6,7 @@ must run on the gaming PC. Each job has its own section in `SimDashRelay.ini` an
 | Job | Section | What it does |
 |---|---|---|
 | AC Rally telemetry | `[acrally]` | AC Rally does not send UDP telemetry. The relay reads the shared memory of AC Rally and sends it to Sim-Dash over UDP. The packet is the same as the packet of the SimDashUDP Assetto Corsa plugin. |
+| Run video upload | (none) | Sim-Dash controls OBS. After the runs, the relay uploads each OBS recording to the Sim-Dash server and deletes it from the gaming PC. |
 
 ## Installation
 
@@ -59,6 +60,16 @@ continues to work. Remove the keys that Sim-Dash must set.
 - In Sim-Dash, select **Assetto Corsa > Assetto Corsa Rally**.
 - The relay sends data only while AC Rally drives (not in menus and not when paused).
 - The log shows the job status, for example "AC Rally: sending to 192.168.4.199:20778 at 60 Hz".
+
+### Run video upload
+
+- Sim-Dash tells the relay which OBS files to upload (files with runs) and which to delete (files without
+  runs). The relay gets the list with each heartbeat.
+- The relay deletes a file only after the server confirms that it has the full file. When the upload
+  fails, or the server has no video drive, the file stays and the relay tries again after 30 s.
+- The relay reads and deletes only video files (`.mp4`, `.mkv`, `.mov`, `.flv`).
+- The log shows each upload, for example "Video: uploaded C:\SimDashVideo\2026-12-05 10-00-00.mkv
+  (120.5 MB in 3s) and deleted it".
 
 ## Troubleshooting
 

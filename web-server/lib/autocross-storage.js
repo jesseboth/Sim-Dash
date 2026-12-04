@@ -445,6 +445,31 @@ function removeRunVideo(courseId, runId) {
     }
 }
 
+// Change the video field of a run: change(video) gives the new field, or undefined to remove it.
+// Gives false when the run does not exist.
+function updateRunVideo(courseId, runId, change) {
+    if (!isValidId(courseId) || !isValidId(runId)) return false;
+    const runFile = path.join(DATA_DIR, courseId, 'runs', `${runId}.json`);
+    if (!fs.existsSync(runFile)) return false;
+    const run = JSON.parse(fs.readFileSync(runFile, 'utf8'));
+    const next = change(run.video);
+    if (next === undefined) delete run.video;
+    else run.video = next;
+    writeFileAtomic(runFile, JSON.stringify(run));
+    return true;
+}
+
+// Run IDs of a course, from the file names
+function listRunIds(courseId) {
+    if (!isValidId(courseId)) return [];
+    try {
+        return fs.readdirSync(path.join(DATA_DIR, courseId, 'runs'))
+            .filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
+    } catch {
+        return [];
+    }
+}
+
 /**
  * Update cone penalty count for a run (updates individual file)
  */
@@ -684,6 +709,8 @@ module.exports = {
     deleteRun,
     updateRunDetails,
     removeRunVideo,
+    updateRunVideo,
+    listRunIds,
     updateCones,
     loadTop10,
     rebuildTop10,

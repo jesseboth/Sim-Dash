@@ -175,8 +175,22 @@ const AutocrossVideo = (function () {
         return aligned ? AutocrossAlign.timeInRun(run, time) : time;
     }
 
+    // A run video that is ready: a run that is still in OBS or in upload has video.state "pending"
     function hasVideo(run) {
-        return run.video && Number.isFinite(run.video.zero);
+        return run.video && Number.isFinite(run.video.zero) && (!run.video.state || run.video.state === 'ready');
+    }
+
+    // Warn when video should record but OBS does not record. Telemetry records as usual.
+    async function checkRecording() {
+        let s;
+        try {
+            s = await apiRequest('getVideoRecorderStatus');
+        } catch {
+            return;
+        }
+        if (s.wanted && !s.recording && s.error) {
+            showToast(`Video not recording: ${s.error}. The run records without video.`, 'error');
+        }
     }
 
     function formatLapTime(run) {
@@ -372,7 +386,7 @@ const AutocrossVideo = (function () {
         setRuns([]);
     }
 
-    return { init, setRuns, seekTo, clear, videoTime, videoUrl, refreshRecordButton, refreshExports };
+    return { init, setRuns, seekTo, clear, videoTime, videoUrl, refreshRecordButton, refreshExports, checkRecording };
 })();
 
 document.addEventListener('DOMContentLoaded', () => AutocrossVideo.init());
