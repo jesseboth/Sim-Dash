@@ -14,6 +14,10 @@ function authString(password, salt, challenge) {
 // requests: [{ requestType, requestData }]. Gives the responseData of each request.
 function obsRequests({ host, port, password }, requests, timeoutMs = TIMEOUT_MS) {
     return new Promise((resolve, reject) => {
+        if (typeof WebSocket === 'undefined') {
+            reject(new Error(`Node.js ${process.version} has no WebSocket: Node.js 22 or later is necessary`));
+            return;
+        }
         let ws;
         try {
             ws = new WebSocket(`ws://${host}:${port}`);
